@@ -1,0 +1,16 @@
+//! Adaptateurs système : FFmpeg, fenêtres Tauri, raccourcis, fichiers.
+
+pub mod audio_devices;
+pub mod audio_meter;
+pub mod capture_targets;
+pub mod ffmpeg_command;
+pub mod ffmpeg_encoder;
+pub mod ffmpeg_process;
+pub mod fs_repository;
+#[cfg(target_os = "macos")]
+pub mod macos_screen;
+pub mod shortcut_adapter;
+pub mod system_clock;
+pub mod tauri_events;
+pub mod window_enumeration;
+pub mod window_manager;
