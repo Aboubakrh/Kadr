@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kadr — Enregistrement</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,300,0,0&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-rounded {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-secondary-container selection:text-on-secondary-container">
+  <main class="min-h-screen w-full bg-surface relative overflow-hidden flex items-center justify-center p-gutter-2xl pb-24">
+
+    <!-- Full-Screen Captured Desktop Slide: Architecture Locale -->
+    <div id="slide-stage" class="w-full max-w-[1060px] aspect-video bg-surface-container-lowest rounded-lg border border-outline-variant p-12 flex flex-col justify-between relative">
+
+      <!-- Slide Header -->
+      <div class="flex items-center justify-between border-b border-outline-variant pb-gutter-lg">
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Architecture Locale</h1>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant tabular-nums">01</span>
+      </div>
+
+      <!-- Three Outlined Diagrams Connected by Thin Arrows -->
+      <div class="flex-1 flex items-center justify-center relative">
+        <div class="w-full grid grid-cols-[1fr_48px_1fr_48px_1fr] items-center">
+
+          <!-- Diagram 1: Interface -->
+          <div class="rounded-md bg-surface border border-outline-variant p-gutter-xl h-48 flex flex-col items-center justify-center gap-gutter-md">
+            <div class="w-12 h-9 rounded-md border border-outline-variant bg-surface-container-lowest flex flex-col p-1.5 gap-1">
+              <div class="h-1.5 w-5 rounded-full bg-secondary-container"></div>
+              <div class="flex-1 rounded-sm bg-surface-container"></div>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Interface</span>
+          </div>
+
+          <!-- Arrow 1 -->
+          <div class="flex items-center justify-center" aria-hidden="true">
+            <svg width="36" height="16" viewBox="0 0 36 16" fill="none" class="text-on-surface-variant">
+              <line x1="2" y1="8" x2="31" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M27 3.5L32.5 8L27 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <!-- Diagram 2: Moteur -->
+          <div class="rounded-md bg-surface border border-outline-variant p-gutter-xl h-48 flex flex-col items-center justify-center gap-gutter-md">
+            <div class="w-12 h-9 rounded-md border border-outline-variant bg-surface-container-lowest flex items-center justify-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full border border-on-surface-variant"></span>
+              <span class="w-3.5 h-1.5 rounded-full bg-secondary-container"></span>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Moteur</span>
+          </div>
+
+          <!-- Arrow 2 -->
+          <div class="flex items-center justify-center" aria-hidden="true">
+            <svg width="36" height="16" viewBox="0 0 36 16" fill="none" class="text-on-surface-variant">
+              <line x1="2" y1="8" x2="31" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M27 3.5L32.5 8L27 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <!-- Diagram 3: Stockage -->
+          <div class="rounded-md bg-surface border border-outline-variant p-gutter-xl h-48 flex flex-col items-center justify-center gap-gutter-md">
+            <div class="w-12 h-9 rounded-md border border-outline-variant bg-surface-container-lowest flex flex-col justify-center gap-1 px-2">
+              <div class="h-1.5 w-full rounded-full bg-secondary-container"></div>
+              <div class="h-1.5 w-4/5 rounded-full bg-surface-container"></div>
+              <div class="h-1.5 w-full rounded-full bg-secondary-container"></div>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Stockage</span>
+          </div>
+
+        </div>
+
+        <!-- Live On-Screen Paint & Laser Annotations SVG Layer -->
+        <svg id="static-annotations" viewBox="0 0 960 400" fill="none" class="absolute inset-0 w-full h-full pointer-events-none z-10" aria-hidden="true">
+          <defs>
+            <linearGradient id="laser-trail-grad" x1="602" y1="290" x2="516" y2="238" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#D93025" stop-opacity="0"/>
+              <stop offset="100%" stop-color="#D93025" stop-opacity="0.72"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Smooth hand-drawn freehand oval stroke in Material Blue (#1A73E8) around Interface box -->
+          <path
+            id="freehand-oval"
+            d="M 142 82 C 218 76, 286 96, 294 188 C 300 264, 240 318, 146 318 C 58 318, 6 270, 8 192 C 10 118, 72 86, 152 84"
+            stroke="#1A73E8"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          />
+
+          <!-- Smooth tapering red laser motion trail pointing toward Moteur box -->
+          <path
+            id="laser-trail"
+            d="M 602 290 Q 560 270 516 238"
+            stroke="url(#laser-trail-grad)"
+            stroke-width="4"
+            stroke-linecap="round"
+            fill="none"
+          />
+
+          <!-- Sharp live laser pointer dot in #D93025 -->
+          <circle cx="516" cy="238" r="10" fill="#D93025" fill-opacity="0.16"/>
+          <circle cx="516" cy="238" r="5" fill="#D93025"/>
+        </svg>
+      </div>
+
+      <!-- Bottom Slide Footer Spacer for Visual Balance -->
+      <div class="h-4"></div>
+
+      <!-- Interactive Annotation Drawing Canvas -->
+      <canvas id="live-canvas" class="absolute inset-0 w-full h-full pointer-events-none z-10"></canvas>
+    </div>
+
+    <!-- Floating Webcam Bubble (bottom-left corner, 32px margin, 160px diameter) -->
+    <div
+      id="webcam-bubble"
+      class="fixed bottom-8 left-8 w-40 h-40 rounded-full border-2 border-surface-container-lowest overflow-hidden bg-surface-container shadow-[0_2px_8px_rgba(25,28,30,0.12)] z-20 cursor-grab active:cursor-grabbing select-none"
+    >
+      <img
+        src="../../images/webcam_developer.jpg"
+        alt="Caméra"
+        class="w-full h-full object-cover pointer-events-none"
+      >
+    </div>
+
+    <!-- Floating Material 3 Control Dock (bottom-center, 24px from bottom, 52px height, 8px padding) -->
+    <div
+      role="region"
+      aria-label="Contrôles"
+      class="fixed bottom-6 left-1/2 -translate-x-1/2 h-[52px] p-gutter-sm rounded-full bg-surface-container-lowest border border-outline-variant shadow-[0_2px_8px_rgba(25,28,30,0.08)] flex items-center gap-gutter-sm z-30"
+    >
+      <!-- Segment 1: Live Recording Controls -->
+      <div class="flex items-center gap-gutter-sm pl-gutter-sm">
+        <div class="flex items-center gap-gutter-sm pr-gutter-xs">
+          <span id="rec-indicator" class="w-2.5 h-2.5 rounded-full bg-primary animate-pulse shrink-0" aria-hidden="true"></span>
+          <span id="rec-timer" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface tabular-nums">04:12</span>
+        </div>
+
+        <button
+          id="pause-btn"
+          data-component-id="button-with-icon"
+          data-component-type="button"
+          data-component-variant="with-icon"
+          type="button"
+          class="inline-flex items-center justify-center gap-1.5 h-9 px-gutter-md rounded-full text-on-surface hover:bg-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change whitespace-nowrap"
+        >
+          <span id="pause-icon" class="material-symbols-rounded text-[20px]" aria-hidden="true">pause</span>
+          <span id="pause-label" data-design-text-token="label-md">Pause</span>
+        </button>
+
+        <button
+          id="stop-btn"
+          data-component-id="button-primary"
+          data-component-type="button"
+          data-component-variant="primary"
+          type="button"
+          class="inline-flex items-center justify-center gap-1.5 h-9 px-gutter-lg rounded-full bg-primary text-on-primary font-label text-label-md transition-opacity duration-state-change ease-state-change hover:opacity-90 whitespace-nowrap"
+        >
+          <span class="w-2.5 h-2.5 rounded-sm bg-on-primary inline-block shrink-0" aria-hidden="true"></span>
+          <span data-design-text-token="label-md">Arrêter</span>
+        </button>
+      </div>
+
+      <div class="w-px h-6 bg-outline-variant shrink-0" aria-hidden="true"></div>
+
+      <!-- Segment 2: Annotation Mode Switcher -->
+      <div role="radiogroup" aria-label="Outils" class="flex items-center gap-gutter-xs">
+        <button
+          type="button"
+          role="radio"
+          data-tool="cursor"
+          aria-checked="false"
+          class="dock-tool-btn inline-flex items-center justify-center gap-1.5 h-9 px-gutter-md rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change whitespace-nowrap"
+        >
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">near_me</span>
+          <span data-design-text-token="label-md">Souris</span>
+        </button>
+
+        <button
+          type="button"
+          role="radio"
+          data-tool="brush"
+          aria-checked="false"
+          class="dock-tool-btn inline-flex items-center justify-center gap-1.5 h-9 px-gutter-md rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change whitespace-nowrap"
+        >
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">brush</span>
+          <span data-design-text-token="label-md">Pinceau</span>
+        </button>
+
+        <button
+          type="button"
+          role="radio"
+          data-tool="laser"
+          aria-checked="true"
+          class="dock-tool-btn inline-flex items-center justify-center gap-1.5 h-9 px-gutter-md rounded-full bg-primary-container text-on-primary-container font-label text-label-md transition-colors duration-state-change ease-state-change whitespace-nowrap"
+        >
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">adjust</span>
+          <span data-design-text-token="label-md">Laser</span>
+        </button>
+      </div>
+
+      <div class="w-px h-6 bg-outline-variant shrink-0" aria-hidden="true"></div>
+
+      <!-- Segment 3: Paint Swatches & Actions -->
+      <div class="flex items-center gap-gutter-md pr-gutter-xs">
+        <div role="radiogroup" aria-label="Couleurs" class="flex items-center gap-gutter-sm pl-gutter-xs">
+          <button
+            type="button"
+            role="radio"
+            aria-checked="false"
+            aria-label="Noir"
+            data-color="#191C1E"
+            class="swatch-btn w-4 h-4 rounded-full bg-on-surface transition-transform duration-state-change"
+          ></button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked="false"
+            aria-label="Rouge"
+            data-color="#D93025"
+            class="swatch-btn w-4 h-4 rounded-full bg-primary transition-transform duration-state-change"
+          ></button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked="true"
+            aria-label="Bleu"
+            data-color="#1A73E8"
+            class="swatch-btn w-4 h-4 rounded-full bg-annotation-blue ring-2 ring-offset-2 ring-annotation-blue transition-transform duration-state-change"
+          ></button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked="false"
+            aria-label="Vert"
+            data-color="#188038"
+            class="swatch-btn w-4 h-4 rounded-full bg-annotation-green transition-transform duration-state-change"
+          ></button>
+        </div>
+
+        <div class="flex items-center gap-gutter-xs">
+          <button
+            id="undo-btn"
+            data-component-id="button-icon"
+            data-component-type="button"
+            data-component-variant="icon"
+            type="button"
+            aria-label="Annuler"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-rounded text-[20px]" aria-hidden="true">undo</span>
+          </button>
+          <button
+            id="clear-btn"
+            data-component-id="button-icon"
+            data-component-type="button"
+            data-component-variant="icon"
+            type="button"
+            aria-label="Effacer"
+            class="inline-flex items-center justify-center w-9 h-9 rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors duration-state-change ease-state-change"
+          >
+            <span class="material-symbols-rounded text-[20px]" aria-hidden="true">delete_outline</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    (function () {
+      // Draggable Webcam Bubble
+      const camBubble = document.getElementById('webcam-bubble');
+      if (camBubble) {
+        let dragging = false;
+        let offsetX = 0;
+        let offsetY = 0;
+        camBubble.addEventListener('pointerdown', (e) => {
+          dragging = true;
+          const rect = camBubble.getBoundingClientRect();
+          offsetX = e.clientX - rect.left;
+          offsetY = e.clientY - rect.top;
+          camBubble.setPointerCapture(e.pointerId);
+        });
+        camBubble.addEventListener('pointermove', (e) => {
+          if (!dragging) return;
+          const maxX = window.innerWidth - camBubble.offsetWidth - 16;
+          const maxY = window.innerHeight - camBubble.offsetHeight - 16;
+          const x = Math.max(16, Math.min(maxX, e.clientX - offsetX));
+          const y = Math.max(16, Math.min(maxY, e.clientY - offsetY));
+          camBubble.style.left = x + 'px';
+          camBubble.style.top = y + 'px';
+          camBubble.style.bottom = 'auto';
+        });
+        camBubble.addEventListener('pointerup', () => {
+          dragging = false;
+        });
+      }
+
+      // Pause Button Toggle
+      const pauseBtn = document.getElementById('pause-btn');
+      const pauseIcon = document.getElementById('pause-icon');
+      const pauseLabel = document.getElementById('pause-label');
+      const recDot = document.getElementById('rec-indicator');
+      let paused = false;
+      if (pauseBtn) {
+        pauseBtn.addEventListener('click', () => {
+          paused = !paused;
+          pauseIcon.textContent = paused ? 'play_arrow' : 'pause';
+          pauseLabel.textContent = paused ? 'Reprendre' : 'Pause';
+          if (paused) {
+            recDot.classList.remove('animate-pulse');
+            recDot.classList.add('opacity-40');
+          } else {
+            recDot.classList.add('animate-pulse');
+            recDot.classList.remove('opacity-40');
+          }
+        });
+      }
+
+      // Annotation Mode Switcher
+      const toolBtns = document.querySelectorAll('.dock-tool-btn');
+      const canvas = document.getElementById('live-canvas');
+      const slideStage = document.getElementById('slide-stage');
+      let activeTool = 'laser';
+      let activeColor = '#1A73E8';
+
+      function updateToolUI(selectedBtn) {
+        toolBtns.forEach((b) => {
+          b.setAttribute('aria-checked', 'false');
+          b.classList.remove('bg-primary-container', 'text-on-primary-container', 'bg-secondary-container', 'text-on-secondary-container');
+          b.classList.add('text-on-surface-variant');
+        });
+        selectedBtn.setAttribute('aria-checked', 'true');
+        selectedBtn.classList.remove('text-on-surface-variant');
+        if (selectedBtn.getAttribute('data-tool') === 'laser') {
+          selectedBtn.classList.add('bg-primary-container', 'text-on-primary-container');
+        } else {
+          selectedBtn.classList.add('bg-secondary-container', 'text-on-secondary-container');
+        }
+      }
+
+      toolBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeTool = btn.getAttribute('data-tool');
+          updateToolUI(btn);
+          if (canvas) {
+            canvas.style.pointerEvents = activeTool === 'cursor' ? 'none' : 'auto';
+            canvas.style.cursor = activeTool === 'cursor' ? 'default' : 'crosshair';
+          }
+        });
+      });
+
+      // Swatch Selection
+      const swatchBtns = document.querySelectorAll('.swatch-btn');
+      swatchBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          swatchBtns.forEach((b) => {
+            b.setAttribute('aria-checked', 'false');
+            b.classList.remove('ring-2', 'ring-offset-2', 'ring-on-surface', 'ring-primary', 'ring-annotation-blue', 'ring-annotation-green');
+          });
+          btn.setAttribute('aria-checked', 'true');
+          activeColor = btn.getAttribute('data-color');
+          const ringClass =
+            activeColor === '#191C1E' ? 'ring-on-surface' :
+            activeColor === '#D93025' ? 'ring-primary' :
+            activeColor === '#1A73E8' ? 'ring-annotation-blue' : 'ring-annotation-green';
+          btn.classList.add('ring-2', 'ring-offset-2', ringClass);
+        });
+      });
+
+      // Interactive Live Canvas & Clear
+      if (canvas && slideStage) {
+        const ctx = canvas.getContext('2d');
+        function resizeCanvas() {
+          canvas.width = slideStage.clientWidth;
+          canvas.height = slideStage.clientHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        let drawing = false;
+        canvas.addEventListener('pointerdown', (e) => {
+          if (activeTool === 'cursor') return;
+          drawing = true;
+          const r = canvas.getBoundingClientRect();
+          ctx.beginPath();
+          ctx.moveTo(e.clientX - r.left, e.clientY - r.top);
+        });
+        canvas.addEventListener('pointermove', (e) => {
+          if (!drawing) return;
+          const r = canvas.getBoundingClientRect();
+          ctx.lineTo(e.clientX - r.left, e.clientY - r.top);
+          ctx.strokeStyle = activeTool === 'laser' ? '#D93025' : activeColor;
+          ctx.lineWidth = activeTool === 'laser' ? 3 : 3;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        });
+        canvas.addEventListener('pointerup', () => {
+          drawing = false;
+        });
+
+        const clearBtn = document.getElementById('clear-btn');
+        const staticSvg = document.getElementById('static-annotations');
+        if (clearBtn) {
+          clearBtn.addEventListener('click', () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (staticSvg) staticSvg.style.display = 'none';
+          });
+        }
+        const undoBtn = document.getElementById('undo-btn');
+        if (undoBtn) {
+          undoBtn.addEventListener('click', () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+          });
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

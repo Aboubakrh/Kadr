@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kadr — Outils</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,300,0,0&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-rounded {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-secondary-container selection:text-on-secondary-container">
+  <main class="min-h-screen w-full bg-surface relative overflow-hidden flex items-center justify-center p-gutter-2xl pb-24">
+
+    <!-- Full-Screen Captured Desktop Slide: Architecture Locale -->
+    <div id="slide-stage" class="w-full max-w-[1060px] aspect-video bg-surface-container-lowest rounded-lg border border-outline-variant p-12 flex flex-col justify-between relative">
+
+      <!-- Slide Header -->
+      <div class="flex items-center justify-between border-b border-outline-variant pb-gutter-lg">
+        <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface">Architecture Locale</h1>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant tabular-nums">01</span>
+      </div>
+
+      <!-- Three Outlined Diagrams Connected by Thin Arrows -->
+      <div class="flex-1 flex items-center justify-center relative">
+        <div class="w-full grid grid-cols-[1fr_48px_1fr_48px_1fr] items-center">
+
+          <!-- Diagram 1: Interface -->
+          <div class="rounded-md bg-surface border border-outline-variant p-gutter-xl h-48 flex flex-col items-center justify-center gap-gutter-md">
+            <div class="w-12 h-9 rounded-md border border-outline-variant bg-surface-container-lowest flex flex-col p-1.5 gap-1">
+              <div class="h-1.5 w-5 rounded-full bg-secondary-container"></div>
+              <div class="flex-1 rounded-sm bg-surface-container"></div>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Interface</span>
+          </div>
+
+          <!-- Arrow 1 -->
+          <div class="flex items-center justify-center" aria-hidden="true">
+            <svg width="36" height="16" viewBox="0 0 36 16" fill="none" class="text-on-surface-variant">
+              <line x1="2" y1="8" x2="31" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M27 3.5L32.5 8L27 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <!-- Diagram 2: Moteur -->
+          <div class="rounded-md bg-surface border border-outline-variant p-gutter-xl h-48 flex flex-col items-center justify-center gap-gutter-md">
+            <div class="w-12 h-9 rounded-md border border-outline-variant bg-surface-container-lowest flex items-center justify-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full border border-on-surface-variant"></span>
+              <span class="w-3.5 h-1.5 rounded-full bg-secondary-container"></span>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Moteur</span>
+          </div>
+
+          <!-- Arrow 2 -->
+          <div class="flex items-center justify-center" aria-hidden="true">
+            <svg width="36" height="16" viewBox="0 0 36 16" fill="none" class="text-on-surface-variant">
+              <line x1="2" y1="8" x2="31" y2="8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M27 3.5L32.5 8L27 12.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <!-- Diagram 3: Stockage -->
+          <div class="rounded-md bg-surface border border-outline-variant p-gutter-xl h-48 flex flex-col items-center justify-center gap-gutter-md">
+            <div class="w-12 h-9 rounded-md border border-outline-variant bg-surface-container-lowest flex flex-col justify-center gap-1 px-2">
+              <div class="h-1.5 w-full rounded-full bg-secondary-container"></div>
+              <div class="h-1.5 w-4/5 rounded-full bg-surface-container"></div>
+              <div class="h-1.5 w-full rounded-full bg-secondary-container"></div>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Stockage</span>
+          </div>
+
+        </div>
+
+        <!-- Live On-Screen Paint Annotation SVG Layer (4px blue stroke around Interface) -->
+        <svg viewBox="0 0 960 400" fill="none" class="absolute inset-0 w-full h-full pointer-events-none z-10" aria-hidden="true">
+          <path
+            id="freehand-oval"
+            d="M 142 82 C 218 76, 286 96, 294 188 C 300 264, 240 318, 146 318 C 58 318, 6 270, 8 192 C 10 118, 72 86, 152 84"
+            stroke="#1A73E8"
+            stroke-width="4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            fill="none"
+          />
+        </svg>
+      </div>
+
+      <div class="h-4"></div>
+    </div>
+
+    <!-- Floating Webcam Bubble (bottom-left corner, 32px margin, 160px diameter) -->
+    <div
+      id="webcam-bubble"
+      class="fixed bottom-8 left-8 w-40 h-40 rounded-full border-2 border-surface-container-lowest overflow-hidden bg-surface-container shadow-[0_2px_8px_rgba(25,28,30,0.12)] z-20 transition-[width,height] duration-state-change ease-state-change"
+    >
+      <img
+        src="../../images/webcam_developer.jpg"
+        alt="Caméra"
+        class="w-full h-full object-cover"
+      >
+    </div>
+
+    <!-- Bottom-Center Dock + Anchored Contextual Popover Wrapper -->
+    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-30">
+
+      <!-- Contextual Material 3 Popover Card (anchored 12px above right side of dock, 320px width) -->
+      <div
+        id="tool-popover"
+        role="dialog"
+        aria-label="Réglages"
+        class="absolute bottom-16 right-0 w-80 bg-surface-container-lowest rounded-lg border border-outline-variant shadow-[0_4px_16px_rgba(25,28,30,0.10)] p-5 flex flex-col divide-y divide-surface-container"
+      >
+
+        <!-- Section 1: Brush Thickness & Color -->
+        <div class="pb-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-rounded text-[20px] text-on-surface" aria-hidden="true">brush</span>
+              <span data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface">Pinceau</span>
+            </div>
+            <span id="brush-size-label" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant tabular-nums">4 px</span>
+          </div>
+
+          <!-- Slider + 24px Preview Square -->
+          <div class="flex items-center gap-gutter-md">
+            <div id="brush-slider" class="flex-1 h-5 flex items-center cursor-pointer relative" role="slider" aria-label="Pinceau" aria-valuemin="2" aria-valuemax="12" aria-valuenow="4">
+              <div class="w-full h-1 rounded-full bg-outline-variant relative">
+                <div class="h-1 w-[35%] rounded-full bg-on-surface"></div>
+              </div>
+              <div class="w-4 h-4 rounded-full bg-on-surface absolute left-[35%] -translate-x-1/2"></div>
+            </div>
+            <div class="w-6 h-6 rounded-sm bg-surface border border-outline-variant flex items-center justify-center shrink-0" aria-hidden="true">
+              <span id="brush-preview-dot" class="w-1 h-1 rounded-full bg-annotation-blue"></span>
+            </div>
+          </div>
+
+          <!-- 4 Flat 20px Circular Color Swatches -->
+          <div role="radiogroup" aria-label="Couleurs" class="flex items-center gap-gutter-md pt-gutter-xs">
+            <button
+              type="button"
+              role="radio"
+              aria-checked="false"
+              aria-label="Noir"
+              data-color="#191C1E"
+              class="pop-swatch w-5 h-5 rounded-full bg-on-surface transition-transform duration-state-change"
+            ></button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked="false"
+              aria-label="Rouge"
+              data-color="#D93025"
+              class="pop-swatch w-5 h-5 rounded-full bg-primary transition-transform duration-state-change"
+            ></button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked="true"
+              aria-label="Bleu"
+              data-color="#1A73E8"
+              class="pop-swatch w-5 h-5 rounded-full bg-annotation-blue ring-2 ring-offset-2 ring-on-surface transition-transform duration-state-change"
+            ></button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked="false"
+              aria-label="Vert"
+              data-color="#188038"
+              class="pop-swatch w-5 h-5 rounded-full bg-annotation-green transition-transform duration-state-change"
+            ></button>
+          </div>
+        </div>
+
+        <!-- Section 2: Laser Trail Duration -->
+        <div class="py-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-rounded text-[20px] text-on-surface" aria-hidden="true">adjust</span>
+              <span data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface">Laser</span>
+            </div>
+            <span id="laser-duration-label" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant tabular-nums">0,5 s</span>
+          </div>
+
+          <div role="radiogroup" aria-label="Durée" class="w-full grid grid-cols-3 p-1 rounded-full bg-surface-container gap-gutter-xs">
+            <button
+              type="button"
+              role="radio"
+              aria-checked="false"
+              data-duration="0,3 s"
+              class="laser-dur-btn py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-md text-center transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">0,3 s</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked="true"
+              data-duration="0,5 s"
+              class="laser-dur-btn py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-md text-center transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">0,5 s</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked="false"
+              data-duration="1,0 s"
+              class="laser-dur-btn py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-md text-center transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">1,0 s</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Section 3: Webcam Bubble Size -->
+        <div class="pt-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-rounded text-[20px] text-on-surface" aria-hidden="true">videocam</span>
+              <span data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface">Caméra</span>
+            </div>
+            <span id="cam-size-label" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant tabular-nums">160 px</span>
+          </div>
+
+          <div role="radiogroup" aria-label="Taille" class="w-full grid grid-cols-3 p-1 rounded-full bg-surface-container gap-gutter-xs">
+            <button
+              type="button"
+              role="radio"
+              aria-checked="false"
+              data-size="120 px"
+              data-px="120"
+              class="cam-size-btn py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-md text-center transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">Petite</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked="true"
+              data-size="160 px"
+              data-px="160"
+              class="cam-size-btn py-1 rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface font-label text-label-md text-center transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">Moyenne</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked="false"
+              data-size="200 px"
+              data-px="200"
+              class="cam-size-btn py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-md text-center transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">Grande</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Floating Material 3 Control Dock (52px height) -->
+      <div
+        role="region"
+        aria-label="Contrôles"
+        class="h-[52px] p-gutter-sm rounded-full bg-surface-container-lowest border border-outline-variant shadow-[0_2px_8px_rgba(25,28,30,0.08)] flex items-center gap-gutter-sm"
+      >
+        <!-- Segment 1: Live Recording Controls -->
+        <div class="flex items-center gap-gutter-sm pl-gutter-sm">
+          <div class="flex items-center gap-gutter-sm pr-gutter-xs">
+            <span class="w-2.5 h-2.5 rounded-full bg-primary animate-pulse shrink-0" aria-hidden="true"></span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface tabular-nums">04:12</span>
+          </div>
+
+          <button
+            data-component-id="button-with-icon"
+            data-component-type="button"
+            data-component-variant="with-icon"
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 h-9 px-gutter-md rounded-full text-on-surface hover:bg-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change whitespace-nowrap"
+          >
+            <span class="material-symbols-rounded text-[20px]" aria-hidden="true">pause</span>
+            <span data-design-text-token="label-md">Pause</span>
+          </button>
+
+          <button
+            data-component-id="button-primary"
+            data-component-type="button"
+            data-component-variant="primary"
+            type="button"
+            class="inline-flex items-center justify-center gap-1.5 h-9 px-gutter-lg rounded-full bg-primary text-on-primary font-label text-label-md transition-opacity duration-state-change ease-state-change hover:opacity-90 whitespace-nowrap"
+          >
+            <span class="w-2.5 h-2.5 rounded-sm bg-on-primary inline-block shrink-0" aria-hidden="true"></span>
+            <span data-design-text-token="label-md">Arrêter</span>
+          </button>
+        </div>
+
+        <div class="w-px h-6 bg-outline-variant shrink-0" aria-hidden="true"></div>
+
+        <!-- Segment 2: Annotation Tabs (Pinceau active) -->
+        <div role="radiogroup" aria-label="Outils" class="flex items-center gap-gutter-xs">
+          <button
+            type="button"
+            role="radio"
+            aria-checked="false"
+            class="inline-flex items-center justify-center gap-1.5 h-9 px-gutter-md rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change whitespace-nowrap"
+          >
+            <span class="material-symbols-rounded text-[20px]" aria-hidden="true">near_me</span>
+            <span data-design-text-token="label-md">Souris</span>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked="true"
+            class="inline-flex items-center justify-center gap-1.5 h-9 px-gutter-md rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md transition-colors duration-state-change ease-state-change whitespace-nowrap"
+          >
+            <span class="material-symbols-rounded text-[20px]" aria-hidden="true">brush</span>
+            <span data-design-text-token="label-md">Pinceau</span>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked="false"
+            class="inline-flex items-center justify-center gap-1.5 h-9 px-gutter-md rounded-full text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change whitespace-nowrap"
+          >
+            <span class="material-symbols-rounded text-[20px]" aria-hidden="true">adjust</span>
+            <span data-design-text-token="label-md">Laser</span>
+          </button>
+        </div>
+
+        <div class="w-px h-6 bg-outline-variant shrink-0" aria-hidden="true"></div>
+
+        <!-- Segment 3: Highlighted Tune Icon Button anchoring Popover -->
+        <button
+          id="tune-toggle-btn"
+          data-component-id="button-icon"
+          data-component-type="button"
+          data-component-variant="icon"
+          type="button"
+          aria-expanded="true"
+          aria-label="Réglages"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-secondary-container text-on-secondary-container transition-colors duration-state-change ease-state-change shrink-0"
+        >
+          <span class="material-symbols-rounded text-[20px]" aria-hidden="true">tune</span>
+        </button>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <script>
+    (function () {
+      const popover = document.getElementById('tool-popover');
+      const tuneBtn = document.getElementById('tune-toggle-btn');
+      if (tuneBtn && popover) {
+        tuneBtn.addEventListener('click', () => {
+          const open = popover.hasAttribute('hidden');
+          if (open) {
+            popover.removeAttribute('hidden');
+            tuneBtn.setAttribute('aria-expanded', 'true');
+            tuneBtn.classList.add('bg-secondary-container', 'text-on-secondary-container');
+            tuneBtn.classList.remove('text-on-surface-variant');
+          } else {
+            popover.setAttribute('hidden', '');
+            tuneBtn.setAttribute('aria-expanded', 'false');
+            tuneBtn.classList.remove('bg-secondary-container', 'text-on-secondary-container');
+            tuneBtn.classList.add('text-on-surface-variant');
+          }
+        });
+      }
+
+      // Swatches
+      const swatches = document.querySelectorAll('.pop-swatch');
+      const previewDot = document.getElementById('brush-preview-dot');
+      const oval = document.getElementById('freehand-oval');
+      swatches.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          swatches.forEach((b) => {
+            b.setAttribute('aria-checked', 'false');
+            b.classList.remove('ring-2', 'ring-offset-2', 'ring-on-surface');
+          });
+          btn.setAttribute('aria-checked', 'true');
+          btn.classList.add('ring-2', 'ring-offset-2', 'ring-on-surface');
+          const c = btn.getAttribute('data-color');
+          if (previewDot) previewDot.style.backgroundColor = c;
+          if (oval) oval.setAttribute('stroke', c);
+        });
+      });
+
+      // Laser duration
+      const laserBtns = document.querySelectorAll('.laser-dur-btn');
+      const laserLabel = document.getElementById('laser-duration-label');
+      laserBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          laserBtns.forEach((b) => {
+            b.setAttribute('aria-checked', 'false');
+            b.classList.remove('bg-primary-container', 'text-on-primary-container');
+            b.classList.add('text-on-surface-variant');
+          });
+          btn.setAttribute('aria-checked', 'true');
+          btn.classList.add('bg-primary-container', 'text-on-primary-container');
+          btn.classList.remove('text-on-surface-variant');
+          if (laserLabel) laserLabel.textContent = btn.getAttribute('data-duration');
+        });
+      });
+
+      // Webcam size
+      const camBtns = document.querySelectorAll('.cam-size-btn');
+      const camLabel = document.getElementById('cam-size-label');
+      const camBubble = document.getElementById('webcam-bubble');
+      camBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          camBtns.forEach((b) => {
+            b.setAttribute('aria-checked', 'false');
+            b.classList.remove('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface');
+            b.classList.add('text-on-surface-variant');
+          });
+          btn.setAttribute('aria-checked', 'true');
+          btn.classList.add('bg-surface-container-lowest', 'border', 'border-outline-variant', 'text-on-surface');
+          btn.classList.remove('text-on-surface-variant');
+          if (camLabel) camLabel.textContent = btn.getAttribute('data-size');
+          if (camBubble) {
+            const px = btn.getAttribute('data-px') + 'px';
+            camBubble.style.width = px;
+            camBubble.style.height = px;
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

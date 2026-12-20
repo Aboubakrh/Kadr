@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kadr — Paramètres</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20,300,0,0&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-rounded {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-secondary-container selection:text-on-secondary-container">
+  <div class="min-h-screen w-full flex flex-col bg-surface">
+
+    <!-- Zone 1: Top App Bar (56px, identical shell to Studio and Bibliothèque) -->
+    <header class="h-14 w-full bg-surface-container-lowest border-b border-outline-variant px-gutter-xl flex items-center justify-between shrink-0">
+      <!-- Brand -->
+      <div class="flex items-center gap-gutter-sm min-w-[140px]">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true" class="text-on-surface shrink-0">
+          <path d="M3 7V4.5C3 3.67157 3.67157 3 4.5 3H7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M13 3H15.5C16.3284 3 17 3.67157 17 4.5V7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M17 13V15.5C17 16.3284 16.3284 17 15.5 17H13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M7 17H4.5C3.67157 17 3 16.3284 3 15.5V13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="10" cy="10" r="2" fill="currentColor"/>
+        </svg>
+        <span data-design-text-token="title-md" class="font-title text-title-md text-on-surface tracking-tight">Kadr</span>
+      </div>
+
+      <!-- Center Segmented Pill Navigation -->
+      <nav aria-label="Navigation principale">
+        <div
+          data-component-id="tabs-horizontal"
+          data-component-type="tabs"
+          data-component-variant="horizontal"
+        >
+          <div role="tablist" aria-label="Navigation" class="inline-flex items-center p-1 rounded-full bg-surface-container border border-outline-variant gap-gutter-xs">
+            <button
+              role="tab"
+              id="tab-studio"
+              aria-selected="false"
+              tabindex="-1"
+              class="px-gutter-lg py-1.5 rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">Studio</span>
+            </button>
+            <button
+              role="tab"
+              id="tab-library"
+              aria-selected="false"
+              tabindex="-1"
+              class="px-gutter-lg py-1.5 rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">Bibliothèque</span>
+            </button>
+            <button
+              role="tab"
+              id="tab-settings"
+              aria-selected="true"
+              tabindex="0"
+              class="px-gutter-lg py-1.5 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md transition-colors duration-state-change ease-state-change"
+            >
+              <span data-design-text-token="label-md">Paramètres</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Right Status Dot -->
+      <div class="flex items-center justify-end min-w-[140px]">
+        <span class="w-2 h-2 rounded-full bg-on-surface-variant opacity-50" aria-hidden="true"></span>
+      </div>
+    </header>
+
+    <!-- Zone 2: Centered Single-Column Settings Sheet -->
+    <main class="flex-1 bg-surface py-10 px-gutter-xl">
+      <div class="w-full max-w-[720px] mx-auto flex flex-col gap-gutter-xl">
+
+        <!-- Card 1: Raccourcis -->
+        <section class="bg-surface-container-lowest rounded-lg border border-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+          <h1 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Raccourcis</h1>
+
+          <div class="divide-y divide-surface-container">
+            <div class="py-gutter-md flex items-center justify-between gap-gutter-lg">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Enregistrer</span>
+              <kbd data-design-text-token="mono-md" class="px-gutter-md py-1 rounded-sm bg-surface border border-outline-variant font-mono text-mono-md text-on-surface tabular-nums">Ctrl + Shift + R</kbd>
+            </div>
+
+            <div class="py-gutter-md flex items-center justify-between gap-gutter-lg">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Pinceau</span>
+              <kbd data-design-text-token="mono-md" class="px-gutter-md py-1 rounded-sm bg-surface border border-outline-variant font-mono text-mono-md text-on-surface tabular-nums">Ctrl + Shift + D</kbd>
+            </div>
+
+            <div class="py-gutter-md flex items-center justify-between gap-gutter-lg">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Laser</span>
+              <kbd data-design-text-token="mono-md" class="px-gutter-md py-1 rounded-sm bg-surface border border-outline-variant font-mono text-mono-md text-on-surface tabular-nums">Ctrl + Shift + L</kbd>
+            </div>
+
+            <div class="py-gutter-md flex items-center justify-between gap-gutter-lg">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Souris</span>
+              <kbd data-design-text-token="mono-md" class="px-gutter-md py-1 rounded-sm bg-surface border border-outline-variant font-mono text-mono-md text-on-surface tabular-nums">Échap</kbd>
+            </div>
+
+            <div class="pt-gutter-md flex items-center justify-between gap-gutter-lg">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Effacer</span>
+              <kbd data-design-text-token="mono-md" class="px-gutter-md py-1 rounded-sm bg-surface border border-outline-variant font-mono text-mono-md text-on-surface tabular-nums">Ctrl + Shift + C</kbd>
+            </div>
+          </div>
+        </section>
+
+        <!-- Card 2: Vidéo -->
+        <section class="bg-surface-container-lowest rounded-lg border border-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Vidéo</h2>
+
+          <div class="divide-y divide-surface-container">
+            <!-- Résolution -->
+            <div class="py-gutter-md flex items-center justify-between gap-gutter-lg">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Résolution</span>
+              <div role="radiogroup" aria-label="Résolution" class="inline-flex items-center p-1 rounded-full bg-surface-container border border-outline-variant gap-gutter-xs">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked="true"
+                  class="res-btn px-gutter-md py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md transition-colors duration-state-change ease-state-change"
+                >
+                  <span data-design-text-token="label-md">1080p</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked="false"
+                  class="res-btn px-gutter-md py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change"
+                >
+                  <span data-design-text-token="label-md">1440p</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked="false"
+                  class="res-btn px-gutter-md py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change"
+                >
+                  <span data-design-text-token="label-md">4K</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Cadence -->
+            <div class="py-gutter-md flex items-center justify-between gap-gutter-lg">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Cadence</span>
+              <div role="radiogroup" aria-label="Cadence" class="inline-flex items-center p-1 rounded-full bg-surface-container border border-outline-variant gap-gutter-xs">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked="false"
+                  class="fps-btn px-gutter-md py-1 rounded-full text-on-surface-variant hover:text-on-surface font-label text-label-md transition-colors duration-state-change ease-state-change"
+                >
+                  <span data-design-text-token="label-md">30 fps</span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked="true"
+                  class="fps-btn px-gutter-md py-1 rounded-full bg-secondary-container text-on-secondary-container font-label text-label-md transition-colors duration-state-change ease-state-change"
+                >
+                  <span data-design-text-token="label-md">60 fps</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Encodeur -->
+            <div class="pt-gutter-md flex items-center justify-between gap-gutter-lg">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Encodeur</span>
+              <button
+                type="button"
+                class="h-9 px-gutter-lg rounded-full bg-surface border border-outline-variant hover:bg-surface-container inline-flex items-center gap-gutter-sm font-label text-label-md text-on-surface transition-colors duration-state-change ease-state-change"
+              >
+                <span data-design-text-token="label-md">Intel QSV</span>
+                <span class="material-symbols-rounded text-[20px] text-on-surface-variant" aria-hidden="true">expand_more</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Card 3: Stockage -->
+        <section class="bg-surface-container-lowest rounded-lg border border-outline-variant p-gutter-xl flex flex-col gap-gutter-md">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Stockage</h2>
+
+          <div class="pt-gutter-xs flex items-center justify-between gap-gutter-lg">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="material-symbols-rounded text-[20px] text-on-surface-variant shrink-0" aria-hidden="true">folder</span>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface shrink-0">Dossier</span>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant pl-gutter-sm truncate">/Vidéos/Kadr</span>
+            </div>
+
+            <button
+              type="button"
+              class="h-9 px-gutter-lg rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface hover:bg-surface-container font-label text-label-md transition-colors duration-state-change ease-state-change shrink-0"
+            >
+              <span data-design-text-token="label-md">Changer</span>
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    (function () {
+      function bindRadioGroup(selector) {
+        const btns = document.querySelectorAll(selector);
+        btns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            btns.forEach((b) => {
+              b.setAttribute('aria-checked', 'false');
+              b.classList.remove('bg-secondary-container', 'text-on-secondary-container');
+              b.classList.add('text-on-surface-variant');
+            });
+            btn.setAttribute('aria-checked', 'true');
+            btn.classList.add('bg-secondary-container', 'text-on-secondary-container');
+            btn.classList.remove('text-on-surface-variant');
+          });
+        });
+      }
+      bindRadioGroup('.res-btn');
+      bindRadioGroup('.fps-btn');
+    })();
+  </script>
+</body>
+</html>
