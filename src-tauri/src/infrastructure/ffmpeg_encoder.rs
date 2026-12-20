@@ -9,10 +9,10 @@ use std::time::Duration;
 
 use super::audio_devices::{self, AudioDevices};
 use super::ffmpeg_command::{
-    concat_args, concat_list, encoder_profile, encoder_test_args, inspect_args, parse_video_size, preview_args,
-    record_args, thumbnail_args, trim_args, video_input,
+    concat_args, concat_list, encoder_profile, encoder_test_args, input_queue_test_args, inspect_args,
+    parse_video_size, preview_args, record_args, thumbnail_args, trim_args, video_input,
 };
-use super::ffmpeg_process::{probe, run, LiveProcess};
+use super::ffmpeg_process::{probe, run, succeeds, LiveProcess};
 use super::platform::is_wayland_session;
 use crate::application::error::{AppError, AppResult};
 use crate::application::ports::{CapturePlan, MediaEngine, SegmentHandle};
@@ -27,6 +27,7 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 pub struct FfmpegEngine {
     encoders: OnceLock<Vec<EncoderId>>,
     audio: OnceLock<AudioDevices>,
+    input_queue: OnceLock<bool>,
     /// Session du portail (Wayland), ouverte pour tout un enregistrement.
     #[cfg(target_os = "linux")]
     portal: Mutex<Option<super::portal::ScreencastSession>>,
@@ -41,6 +42,11 @@ impl FfmpegEngine {
     pub fn warm_up(&self) {
         self.available_encoders();
         self.audio_devices();
+        self.input_queue();
+    }
+
+    fn input_queue(&self) -> bool {
+        *self.input_queue.get_or_init(|| succeeds(&input_queue_test_args()))
     }
 
     fn audio_devices(&self) -> &AudioDevices {
@@ -63,13 +69,23 @@ impl FfmpegEngine {
     }
 }
 
+/// Encodeurs matériels pertinents sur ce système (les autres échoueraient).
+fn native_to_platform(id: EncoderId) -> bool {
+    match id {
+        EncoderId::Vaapi => cfg!(target_os = "linux"),
+        EncoderId::VideoToolbox => cfg!(target_os = "macos"),
+        EncoderId::Nvenc | EncoderId::Qsv => cfg!(any(target_os = "linux", target_os = "windows")),
+        EncoderId::Libx264 => true,
+    }
+}
+
 fn detect_encoders() -> Vec<EncoderId> {
     let listing = probe(&["-hide_banner".to_owned(), "-encoders".to_owned()]);
     let listed = |id: EncoderId| listing.split_whitespace().any(|word| word == id.ffmpeg_name());
     EncoderId::PRIORITY
         .into_iter()
-        .filter(|id| listed(*id))
-        .filter(|id| !id.is_hardware() || run(&encoder_test_args(&encoder_profile(*id, 30)), "test").is_ok())
+        .filter(|id| listed(*id) && native_to_platform(*id))
+        .filter(|id| !id.is_hardware() || succeeds(&encoder_test_args(&encoder_profile(*id, 30))))
         .collect()
 }
 
@@ -129,10 +145,10 @@ impl MediaEngine for FfmpegEngine {
         let audio = self.audio_inputs(plan);
         #[cfg(target_os = "linux")]
         if let Some(session) = self.portal.lock()?.as_ref() {
-            return super::portal::start_portal_segment(session, plan, &audio, output);
+            return super::portal::start_portal_segment(session, plan, &audio, output, self.input_queue());
         }
         let video = video_input(&plan.capture, plan.fps);
-        let args = record_args(plan, &video, &audio, output);
+        let args = record_args(plan, &video, &audio, output, self.input_queue());
         Ok(Box::new(FfmpegSegment(LiveProcess::spawn(&args, WARMUP, false)?)))
     }
 

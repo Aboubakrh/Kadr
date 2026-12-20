@@ -121,8 +121,28 @@ fn audio_graph(count: usize) -> Option<String> {
     }
 }
 
+/// File d'attente par entrée : évite les pertes d'images quand le son et
+/// l'image arrivent à des rythmes différents. FFmpeg 7 et suivants gèrent
+/// eux-mêmes ces files et refusent l'option en entrée.
+pub const INPUT_QUEUE_SIZE: u32 = 1024;
+
+/// Vérifie qu'une entrée accepte `-thread_queue_size` (FFmpeg 6 et antérieurs).
+pub fn input_queue_test_args() -> Vec<String> {
+    let mut args = owned(&["-hide_banner", "-loglevel", "error", "-thread_queue_size"]);
+    args.push(INPUT_QUEUE_SIZE.to_string());
+    args.extend(owned(&["-f", "lavfi", "-i", "nullsrc=s=16x16:d=0.1", "-f", "null", "-"]));
+    args
+}
+
 /// Pipeline unique : écran + micro + audio système mixés dans le même processus.
-pub fn record_args(plan: &CapturePlan, video: &VideoInput, audio: &[InputArgs], output: &Path) -> Vec<String> {
+/// `input_queue` : l'option `-thread_queue_size` est acceptée en entrée.
+pub fn record_args(
+    plan: &CapturePlan,
+    video: &VideoInput,
+    audio: &[InputArgs],
+    output: &Path,
+    input_queue: bool,
+) -> Vec<String> {
     let profile = encoder_profile(plan.encoder, plan.fps);
     let area = plan.capture.area;
     let size = plan.output_size();
@@ -134,7 +154,9 @@ pub fn record_args(plan: &CapturePlan, video: &VideoInput, audio: &[InputArgs], 
     let mut args = owned(&["-y", "-hide_banner", "-loglevel", "error"]);
     args.extend(profile.global.iter().cloned());
     for input in std::iter::once(&video.args).chain(audio) {
-        args.extend(owned(&["-thread_queue_size", "1024"]));
+        if input_queue {
+            args.extend(["-thread_queue_size".to_owned(), INPUT_QUEUE_SIZE.to_string()]);
+        }
         args.extend(input.iter().cloned());
     }
     let mut graph = format!("[0:v]{}[v]", video_filter(video, scale, profile.pixel_filter));
@@ -332,7 +354,7 @@ mod tests {
     #[test]
     fn mixes_microphone_and_system_audio_in_one_pipeline() {
         let audio = vec![owned(&["-f", "pulse", "-i", "default"]), owned(&["-f", "pulse", "-i", "@DEFAULT_MONITOR@"])];
-        let args = record_args(&plan(EncoderId::Libx264, 1080), &video(), &audio, Path::new("/tmp/s.mkv"));
+        let args = record_args(&plan(EncoderId::Libx264, 1080), &video(), &audio, Path::new("/tmp/s.mkv"), true);
         assert!(!args.iter().any(|a| a == "-shortest"));
         assert_eq!(
             graph(&args),
@@ -345,10 +367,19 @@ mod tests {
 
     #[test]
     fn vaapi_uploads_frames_and_declares_device_first() {
-        let args = record_args(&plan(EncoderId::Vaapi, 2160), &video(), &[], Path::new("/tmp/s.mkv"));
+        let args = record_args(&plan(EncoderId::Vaapi, 2160), &video(), &[], Path::new("/tmp/s.mkv"), true);
         assert_eq!(args[4], "-vaapi_device");
         assert!(args.iter().any(|a| a == "[0:v]format=nv12,hwupload[v]"));
         assert!(!args.iter().any(|a| a == "[a]"));
+    }
+
+    /// FFmpeg 7+ refuse `-thread_queue_size` en entrée : il n'apparaît alors pas.
+    #[test]
+    fn omits_input_queue_when_unsupported() {
+        let audio = vec![owned(&["-f", "dshow", "-i", "audio=Micro"])];
+        let args = record_args(&plan(EncoderId::Libx264, 1080), &video(), &audio, Path::new("/tmp/s.mkv"), false);
+        assert!(!args.iter().any(|a| a == "-thread_queue_size"));
+        assert!(args.windows(2).any(|w| w == ["-i", "audio=Micro"]));
     }
 
     #[test]
@@ -373,7 +404,7 @@ mod tests {
         plan.capture.mode = CaptureMode::Region;
         plan.capture.area = Rect { x: 960, y: 540, width: 1920, height: 1080 };
         let input = portal_video_input(&plan.capture);
-        let args = record_args(&plan, &input, &[], Path::new("/tmp/s.mkv"));
+        let args = record_args(&plan, &input, &[], Path::new("/tmp/s.mkv"), true);
         assert!(args.windows(4).any(|w| w == ["-f", "yuv4mpegpipe", "-i", "/dev/fd/3"]));
         assert_eq!(
             graph(&args),

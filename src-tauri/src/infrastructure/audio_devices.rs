@@ -65,7 +65,7 @@ fn opens(input: &InputArgs) -> bool {
     let mut args = strings(&["-hide_banner", "-loglevel", "error"]);
     args.extend(input.iter().cloned());
     args.extend(strings(&["-t", "0.05", "-f", "null", "-"]));
-    super::ffmpeg_process::run(&args, "audio").is_ok()
+    super::ffmpeg_process::succeeds(&args)
 }
 
 #[cfg(target_os = "linux")]

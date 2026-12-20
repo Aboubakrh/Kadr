@@ -62,6 +62,11 @@ pub fn run(args: &[String], context: &str) -> AppResult<Vec<u8>> {
     }
 }
 
+/// Essai silencieux : détection d'une capacité, dont l'échec est attendu.
+pub fn succeeds(args: &[String]) -> bool {
+    command(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+}
+
 /// Sortie combinée (stdout + stderr) d'une commande d'inspection, quel que soit son code retour.
 pub fn probe(args: &[String]) -> String {
     command(args)

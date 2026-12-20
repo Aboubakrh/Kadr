@@ -74,15 +74,23 @@ pub fn start_portal_segment(
     plan: &CapturePlan,
     audio: &[InputArgs],
     output: &Path,
+    input_queue: bool,
 ) -> AppResult<Box<dyn SegmentHandle>> {
     let remote = session.remote()?;
-    let mut segment = start_piped(&mut gstreamer_command(&remote, session.node_id(), plan.fps), plan, audio, output)?;
+    let mut source = gstreamer_command(&remote, session.node_id(), plan.fps);
+    let mut segment = start_piped(&mut source, plan, audio, output, input_queue)?;
     segment._remote = Some(remote);
     Ok(Box::new(segment))
 }
 
 /// Lance la source d'images (sortie YUV4MPEG) puis FFmpeg qui l'encode.
-fn start_piped(source: &mut Command, plan: &CapturePlan, audio: &[InputArgs], output: &Path) -> AppResult<PortalSegment> {
+fn start_piped(
+    source: &mut Command,
+    plan: &CapturePlan,
+    audio: &[InputArgs],
+    output: &Path,
+    input_queue: bool,
+) -> AppResult<PortalSegment> {
     let mut gstreamer = LiveProcess::launch(source)?;
     let Some(video) = gstreamer.take_stdout().map(OwnedFd::from) else {
         gstreamer.kill();
@@ -95,7 +103,7 @@ fn start_piped(source: &mut Command, plan: &CapturePlan, audio: &[InputArgs], ou
         gstreamer.kill();
         return Err(error);
     }
-    let args = record_args(plan, &portal_video_input(&plan.capture), audio, output);
+    let args = record_args(plan, &portal_video_input(&plan.capture), audio, output, input_queue);
     let mut ffmpeg_command = command(&args);
     ffmpeg_command.stdin(Stdio::piped()).stdout(Stdio::null());
     inherit_as_video_fd(&mut ffmpeg_command, &video);
@@ -127,7 +135,7 @@ mod tests {
     use crate::domain::capture::{CaptureMode, MonitorInfo, ResolvedCapture};
     use crate::domain::encoder::EncoderId;
     use crate::domain::geometry::Rect;
-    use crate::infrastructure::ffmpeg_command::{inspect_args, parse_video_size};
+    use crate::infrastructure::ffmpeg_command::{input_queue_test_args, inspect_args, parse_video_size};
     use crate::infrastructure::ffmpeg_process::probe;
 
     /// Chaîne réelle avec une mire GStreamer à la place de PipeWire et un son
@@ -152,7 +160,8 @@ mod tests {
         let audio = vec!["-re", "-f", "lavfi", "-i", "sine=frequency=440"].into_iter().map(String::from).collect::<Vec<_>>();
         let dir = tempfile::tempdir().expect("dossier");
         let output = dir.path().join("segment.mkv");
-        let segment = start_piped(&mut source, &plan, &[audio], &output).expect("démarrage");
+        let input_queue = crate::infrastructure::ffmpeg_process::succeeds(&input_queue_test_args());
+        let segment = start_piped(&mut source, &plan, &[audio], &output, input_queue).expect("démarrage");
         thread::sleep(Duration::from_secs(2));
         Box::new(segment).finish().expect("arrêt propre par q");
         assert_eq!(parse_video_size(&probe(&inspect_args(&output))), Some((684, 384)));
