@@ -24,6 +24,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 base64 = "0.22"
 
 [target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14", default-features = false, features = ["tokio", "screencast"] }
+gtk = "0.19"
+libc = "0.2.192"
 x11rb = "0.13"
 
 [target.'cfg(target_os = "windows")'.dependencies]

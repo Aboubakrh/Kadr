@@ -9,6 +9,7 @@ use crate::application::error::{AppError, AppResult};
 use crate::application::ports::WindowGateway;
 use crate::domain::capture::{MonitorInfo, ResolvedCapture};
 use crate::domain::geometry::{Point, Rect};
+use crate::domain::overlay::PointerCapture;
 use crate::domain::settings::CameraSettings;
 
 pub mod labels {
@@ -104,8 +105,18 @@ impl WindowGateway for TauriWindowManager {
         }
     }
 
-    fn set_overlay_pass_through(&self, enabled: bool) -> AppResult<()> {
-        self.window(labels::OVERLAY)?.set_ignore_cursor_events(enabled).map_err(window_error)
+    fn supports_input_regions(&self) -> bool {
+        cfg!(target_os = "linux")
+    }
+
+    fn set_overlay_input(&self, capture: &PointerCapture) -> AppResult<()> {
+        let overlay = self.window(labels::OVERLAY)?;
+        #[cfg(target_os = "linux")]
+        let applied = super::input_shape::apply(&overlay, capture);
+        // Sans zones natives, le service bascule tout le calque selon le curseur.
+        #[cfg(not(target_os = "linux"))]
+        let applied = overlay.set_ignore_cursor_events(matches!(capture, PointerCapture::Only(_)));
+        applied.map_err(window_error)
     }
 
     fn cursor_position(&self) -> Option<Point> {

@@ -14,6 +14,7 @@ use tauri::{Manager, WindowEvent};
 use infrastructure::window_manager::labels;
 
 pub fn run() {
+    infrastructure::platform::prefer_xwayland();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())

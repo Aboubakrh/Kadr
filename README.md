@@ -6,7 +6,8 @@ Enregistreur d'écran de bureau (Tauri v2 + React/TypeScript) : bulle webcam flo
 
 - Node.js 20+ et Rust stable.
 - FFmpeg dans le `PATH` (ou chemin dans `KADR_FFMPEG`) : `build.rs` le copie comme sidecar `src-tauri/binaries/ffmpeg-<triple>`.
-- Linux : `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, serveur X11 (ou XWayland).
+- Linux : `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`.
+- Linux sous Wayland, en plus : `gstreamer1.0-tools`, `gstreamer1.0-pipewire` et le portail de votre bureau (`xdg-desktop-portal-gnome`, `-kde` ou `-wlr`, en général déjà installé).
 
 ## Commandes
 
@@ -39,8 +40,18 @@ Fenêtres : `main` (Studio, Bibliothèque, Paramètres), `overlay` (plein écran
 
 Enregistrement : un seul processus FFmpeg par segment (écran + micro + audio système mixés), encodeur matériel détecté (`h264_nvenc`, `h264_qsv`, `h264_vaapi`, `h264_videotoolbox`) avec repli `libx264`, segments concaténés sans ré-encodage à l'arrêt.
 
+## Wayland
+
+Kadr détecte une session Wayland (`WAYLAND_DISPLAY`) et change de méthode de capture :
+
+- au clic sur « Enregistrer », le système affiche sa fenêtre de partage d'écran ; on y choisit l'écran (modes Écran entier et Zone) ou la fenêtre (mode Fenêtre) ;
+- le flux PipeWire du portail est lu par GStreamer (`pipewiresrc`), puis encodé par FFmpeg comme en X11, avec le micro et l'audio système ;
+- les fenêtres de Kadr passent par XWayland (`GDK_BACKEND=x11`, sauf si vous l'avez déjà défini) pour garder le calque et la bulle au premier plan ;
+- le calque laisse passer les clics grâce à une zone de saisie limitée au dock, sans suivi du curseur (identique sous X11).
+
 ## Limites connues
 
-- Linux : la capture utilise `x11grab`, une session Wayland pure n'est pas prise en charge.
-- Le code Windows (`gdigrab`, `dshow`) et macOS (`avfoundation`) n'a été compilé et testé que sous Linux.
+- Wayland : pas d'aperçu en direct dans le Studio (il faudrait ouvrir le partage d'écran en permanence) ; en mode Zone, choisissez dans la fenêtre du système l'écran sur lequel la zone a été tracée.
+- Wayland : les raccourcis globaux ne fonctionnent que lorsqu'une fenêtre de Kadr a le focus ; les boutons du dock restent disponibles.
+- Windows (`gdigrab`, `dshow`) : compilé et vérifié par clippy en compilation croisée, pas encore exécuté ; macOS (`avfoundation`) : non compilé ici.
 - L'audio système demande un périphérique de bouclage : moniteur PulseAudio/PipeWire sous Linux, « Mixage stéréo » sous Windows, BlackHole sous macOS.

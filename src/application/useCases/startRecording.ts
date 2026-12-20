@@ -7,6 +7,8 @@ import type { IRecorderPort } from '../ports';
 export interface CaptureSelection {
   readonly monitorId: string | null;
   readonly windowId: string | null;
+  /** La fenêtre est choisie dans le sélecteur du système (Wayland). */
+  readonly systemPicker: boolean;
 }
 
 export class CaptureSelectionError extends Error {
@@ -19,6 +21,7 @@ export class CaptureSelectionError extends Error {
 function targetFor(settings: Settings, selection: CaptureSelection): CaptureTarget | 'select-region' {
   const { mode } = settings.capture;
   if (mode === 'window') {
+    if (selection.systemPicker) return { kind: 'window', windowId: null };
     if (selection.windowId === null) throw new CaptureSelectionError('Choisissez une fenêtre à enregistrer');
     return { kind: 'window', windowId: selection.windowId };
   }

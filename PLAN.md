@@ -63,3 +63,12 @@ Vérification complète après chaque tâche :
   - `windows/studio/settings/*` : ShortcutsCard (capture d'accord, conflits), VideoCard, StorageCard.
 - [x] 6.3 Audit Clean Code (règle de dépendance, DRY, < 150 lignes par composant, zéro `any`) et build vert complet.
   - Aucun `any`/`@ts-ignore`/TODO, imports de couches contrôlés par ESLint, fichiers TS ≤ 150 lignes ; tsc, lint, build, 34 tests Vitest, cargo check, clippy -D warnings, 42 tests Rust : vert.
+
+## Phase 7 — Compatibilité Wayland
+- [x] 7.1 Portail `ScreenCast` (ashpd) : sélecteur du système, session ouverte pour tout l'enregistrement, nouvelle connexion PipeWire par segment.
+  - `infrastructure/portal/{screencast,pipeline,segment}.rs`, `MediaEngine::{capture_backend, open_capture, close_capture}`, `CaptureTarget::Window { window_id: None }`.
+- [x] 7.2 Chaîne GStreamer → FFmpeg : `pipewiresrc` en YUV4MPEG dans un tube lu par FFmpeg sur `/dev/fd/3` (arrêt par `q`), recadrage en fractions, taille réelle lue dans la vidéo.
+  - `ffmpeg_command.rs` (`Crop`, `portal_video_input`, `parse_video_size`), test d'intégration réel (`cargo test -- --ignored`).
+- [x] 7.3 Calque : zones de saisie natives GTK sous Linux (plus de suivi du curseur), fenêtres via XWayland.
+  - `domain/overlay::pointer_capture`, `infrastructure/{input_shape,platform}.rs`, `OverlayService::refresh`.
+- [x] 7.4 Studio : capacité `captureBackend`, source « Choisie au démarrage », aperçu désactivé sous Wayland ; détection audio Linux vérifiée par ouverture réelle.

@@ -30,3 +30,6 @@ export const SHORTCUT_LABELS: Record<ShortcutAction, string> = {
   cursor: 'Souris',
   clear: 'Effacer',
 };
+
+/** Wayland : la source est choisie dans la fenêtre de partage du système. */
+export const SYSTEM_PICKER_LABEL = 'Choisie au démarrage';

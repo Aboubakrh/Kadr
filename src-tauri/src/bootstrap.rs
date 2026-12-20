@@ -83,7 +83,9 @@ pub fn build(app: &AppHandle) -> AppResult<AppState> {
     let meter = Arc::new(MeterService::new(Arc::new(FfmpegLevelMeter::new(engine.clone())), publisher));
 
     thread::spawn(move || engine.warm_up());
-    spawn_cursor_tracking(overlay.clone());
+    if overlay.needs_cursor_tracking() {
+        spawn_cursor_tracking(overlay.clone());
+    }
     Ok(AppState { settings, recording, overlay, library, capture, meter })
 }
 

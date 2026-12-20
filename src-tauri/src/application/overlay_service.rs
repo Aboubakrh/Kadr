@@ -4,7 +4,7 @@ use super::error::AppResult;
 use super::ports::{AppEvent, EventPublisher, OverlayState, SettingsObserver, WindowGateway};
 use crate::domain::capture::MonitorInfo;
 use crate::domain::geometry::Rect;
-use crate::domain::overlay::{should_pass_through, AnnotationTool, OverlayPhase};
+use crate::domain::overlay::{pointer_capture, should_pass_through, AnnotationTool, OverlayPhase, PointerCapture};
 use crate::domain::settings::Settings;
 
 /// Rectangle logique (px CSS) relatif à la fenêtre de calque.
@@ -18,8 +18,10 @@ pub struct LogicalRect {
 
 struct Inner {
     state: OverlayState,
+    /// Zones cliquables relatives au calque (px logiques) et en absolu physique.
+    local: Vec<Rect>,
     interactive: Vec<Rect>,
-    pass_through: Option<bool>,
+    applied: Option<PointerCapture>,
 }
 
 /// Pilote le calque : phase, outil actif et click-through dynamique.
@@ -36,8 +38,9 @@ impl OverlayService {
             publisher,
             inner: Mutex::new(Inner {
                 state: OverlayState { phase: OverlayPhase::Hidden, tool: AnnotationTool::Cursor, monitor: None },
+                local: Vec::new(),
                 interactive: Vec::new(),
-                pass_through: None,
+                applied: None,
             }),
         }
     }
@@ -51,8 +54,9 @@ impl OverlayService {
             let mut inner = self.inner.lock()?;
             inner.state.phase = phase;
             inner.state.monitor = monitor;
+            inner.local.clear();
             inner.interactive.clear();
-            inner.pass_through = None;
+            inner.applied = None;
             inner.state.clone()
         };
         self.publisher.publish(AppEvent::Overlay(snapshot));
@@ -64,24 +68,51 @@ impl OverlayService {
         {
             let mut inner = self.inner.lock()?;
             let Some(monitor) = inner.state.monitor.clone() else { return Ok(()) };
+            inner.local = regions.iter().map(to_local).collect();
             inner.interactive = regions.iter().map(|r| to_physical(r, &monitor)).collect();
         }
         self.refresh()
     }
 
-    /// Réévalue le click-through selon la position du curseur ; appelé en boucle.
+    /// Réévalue le click-through : zones de saisie natives si le système les
+    /// prend en charge, sinon position du curseur (appelé en boucle).
     pub fn refresh(&self) -> AppResult<()> {
         let mut inner = self.inner.lock()?;
-        if inner.state.phase == OverlayPhase::Hidden {
+        let OverlayState { phase, tool, .. } = inner.state;
+        if phase == OverlayPhase::Hidden {
             return Ok(());
         }
-        let cursor = if inner.state.tool == AnnotationTool::Cursor { self.windows.cursor_position() } else { None };
-        let pass = should_pass_through(inner.state.phase, inner.state.tool, cursor, &inner.interactive);
-        if inner.pass_through != Some(pass) {
-            self.windows.set_overlay_pass_through(pass)?;
-            inner.pass_through = Some(pass);
+        let capture = if self.windows.supports_input_regions() {
+            pointer_capture(phase, tool, &inner.local)
+        } else {
+            let cursor = if tool == AnnotationTool::Cursor { self.windows.cursor_position() } else { None };
+            if should_pass_through(phase, tool, cursor, &inner.interactive) {
+                PointerCapture::Only(Vec::new())
+            } else {
+                PointerCapture::Everywhere
+            }
+        };
+        if inner.applied.as_ref() != Some(&capture) {
+            self.windows.set_overlay_input(&capture)?;
+            inner.applied = Some(capture);
         }
         Ok(())
+    }
+
+    /// Le suivi du curseur n'est utile que sans zones de saisie natives.
+    pub fn needs_cursor_tracking(&self) -> bool {
+        !self.windows.supports_input_regions()
+    }
+}
+
+/// Arrondi vers l'extérieur : la zone cliquable couvre tout l'élément.
+fn to_local(rect: &LogicalRect) -> Rect {
+    let (x, y) = (rect.x.floor(), rect.y.floor());
+    Rect {
+        x: x as i32,
+        y: y as i32,
+        width: (rect.x + rect.width - x).ceil().max(0.0) as u32,
+        height: (rect.y + rect.height - y).ceil().max(0.0) as u32,
     }
 }
 
@@ -117,7 +148,11 @@ mod tests {
     use crate::application::test_support::{monitor, FakeWindows, RecordingPublisher};
 
     fn service() -> (OverlayService, Arc<FakeWindows>) {
-        let windows = Arc::new(FakeWindows::default());
+        service_with(FakeWindows::default())
+    }
+
+    fn service_with(windows: FakeWindows) -> (OverlayService, Arc<FakeWindows>) {
+        let windows = Arc::new(windows);
         (OverlayService::new(windows.clone(), Arc::new(RecordingPublisher::default())), windows)
     }
 
@@ -125,19 +160,31 @@ mod tests {
     fn cursor_mode_is_click_through_except_over_dock() {
         let (service, windows) = service();
         service.set_phase(OverlayPhase::Recording, Some(monitor())).expect("phase");
-        assert_eq!(windows.pass_through(), Some(true));
+        assert_eq!(windows.input(), Some(PointerCapture::Only(vec![])));
         service
             .set_interactive_regions(&[LogicalRect { x: 0.0, y: 0.0, width: 100.0, height: 100.0 }])
             .expect("régions");
         windows.move_cursor(50, 50);
         service.refresh().expect("refresh");
-        assert_eq!(windows.pass_through(), Some(false));
+        assert_eq!(windows.input(), Some(PointerCapture::Everywhere));
+    }
+
+    #[test]
+    fn native_input_regions_need_no_cursor() {
+        let (service, windows) = service_with(FakeWindows::with_input_regions());
+        assert!(!service.needs_cursor_tracking());
+        service.set_phase(OverlayPhase::Recording, Some(monitor())).expect("phase");
+        service
+            .set_interactive_regions(&[LogicalRect { x: 10.4, y: 20.0, width: 99.2, height: 52.0 }])
+            .expect("régions");
+        let dock = Rect { x: 10, y: 20, width: 100, height: 52 };
+        assert_eq!(windows.input(), Some(PointerCapture::Only(vec![dock])));
     }
 
     #[test]
     fn region_selection_captures_pointer() {
         let (service, windows) = service();
         service.set_phase(OverlayPhase::Selecting, Some(monitor())).expect("phase");
-        assert_eq!(windows.pass_through(), Some(false));
+        assert_eq!(windows.input(), Some(PointerCapture::Everywhere));
     }
 }

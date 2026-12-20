@@ -1,10 +1,11 @@
-import type { CaptureTarget, MonitorInfo, WindowInfo } from '@/domain/recording';
+import type { CaptureBackend, CaptureTarget, MonitorInfo, WindowInfo } from '@/domain/recording';
 import type { EncoderId } from '@/domain/settings';
 import type { Unsubscribe } from './types';
 
 export interface Capabilities {
   readonly encoders: readonly EncoderId[];
   readonly systemAudio: boolean;
+  readonly captureBackend: CaptureBackend;
 }
 
 export interface ICapturePort {

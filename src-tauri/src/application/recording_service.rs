@@ -9,7 +9,8 @@ use super::ports::{
 };
 use super::settings_service::SettingsService;
 use super::shortcut_coordinator::ShortcutCoordinator;
-use crate::domain::capture::{resolve_target, RecordingConfig};
+use super::capture_service::resolve_capture;
+use crate::domain::capture::RecordingConfig;
 use crate::domain::encoder::select_encoder;
 use crate::domain::error::DomainError;
 use crate::domain::overlay::OverlayPhase;
@@ -85,7 +86,7 @@ impl RecordingService {
             return Err(AppError::Busy);
         }
         let settings = self.deps.settings.get()?;
-        let capture = resolve_target(&config.target, &self.deps.targets.monitors()?, &self.deps.targets.windows()?)?;
+        let capture = resolve_capture(self.deps.targets.as_ref(), &config.target)?;
         let plan = CapturePlan {
             capture,
             fps: settings.video.frame_rate,
@@ -94,12 +95,14 @@ impl RecordingService {
             microphone: config.microphone,
             system_audio: config.system_audio && self.deps.media.system_audio_available(),
         };
-        let id = uuid::Uuid::new_v4().to_string();
-        let directory = PathBuf::from(&settings.storage.directory);
-        let layout = self.deps.videos.layout(&directory, &id);
-        self.deps.videos.prepare_dir(&layout.segments)?;
-        let mut session = Session { id, directory, layout, plan, segments: Vec::new(), running: None };
-        self.open_segment(&mut session)?;
+        self.deps.media.open_capture(&plan.capture)?;
+        let mut session = match self.open_session(plan, &settings.storage.directory) {
+            Ok(session) => session,
+            Err(error) => {
+                self.deps.media.close_capture();
+                return Err(error);
+            }
+        };
         if let Err(error) = self.activate_ui(&session, &settings.camera) {
             self.rollback(&mut session);
             return Err(error);
@@ -107,6 +110,19 @@ impl RecordingService {
         let next = inner.state.apply(self.event(RecordingEventKind::Start))?;
         inner.session = Some(session);
         Ok(self.commit(&mut inner, next))
+    }
+
+    fn open_session(&self, plan: CapturePlan, directory: &str) -> AppResult<Session> {
+        let id = uuid::Uuid::new_v4().to_string();
+        let directory = PathBuf::from(directory);
+        let layout = self.deps.videos.layout(&directory, &id);
+        self.deps.videos.prepare_dir(&layout.segments)?;
+        let mut session = Session { id, directory, layout, plan, segments: Vec::new(), running: None };
+        if let Err(error) = self.open_segment(&mut session) {
+            self.deps.videos.remove_dir(&session.layout.segments).ok();
+            return Err(error);
+        }
+        Ok(session)
     }
 
     pub fn pause(&self) -> AppResult<RecordingState> {
@@ -138,6 +154,7 @@ impl RecordingService {
 
         let running = session.running.take();
         let finished = running.map_or(Ok(()), |r| r.finish());
+        self.deps.media.close_capture();
         self.deps.overlay.set_phase(OverlayPhase::Hidden, None)?;
         self.deps.shortcuts.recording_changed(false)?;
         self.deps.windows.exit_recording()?;
@@ -157,6 +174,7 @@ impl RecordingService {
     /// Démarrage avorté : on arrête FFmpeg et on restaure l'interface, au mieux.
     fn rollback(&self, session: &mut Session) {
         let finished = session.running.take().map_or(Ok(()), |r| r.finish());
+        self.deps.media.close_capture();
         let restored = self
             .deps
             .overlay
@@ -180,7 +198,7 @@ impl RecordingService {
         let layout = &session.layout;
         self.deps.media.concat(&session.segments, &layout.video)?;
         let thumbnail = self.thumbnail(&layout.video, &layout.thumbnail, duration_ms);
-        let (width, height) = session.plan.output_size();
+        let (width, height) = self.deps.media.video_size(&layout.video).unwrap_or_else(|| session.plan.output_size());
         let video = VideoMetadata {
             id: session.id.clone(),
             title: self.deps.clock.recording_title(),
@@ -241,6 +259,7 @@ mod tests {
         assert_eq!(video.duration_ms, 5_000);
         assert_eq!((video.width, video.height), (1920, 1080));
         assert_eq!(videos.saved_ids(), vec![video.id]);
+        assert_eq!(media.open_captures(), 0);
         assert_eq!(recording.state().expect("state"), RecordingState::default());
     }
 
@@ -257,6 +276,7 @@ mod tests {
         windows.fail_next_enter();
         assert!(recording.start(&config()).is_err());
         assert_eq!(media.running(), 0);
+        assert_eq!(media.open_captures(), 0);
         assert_eq!(recording.state().expect("state").status, RecordingStatus::Idle);
     }
 
@@ -270,5 +290,17 @@ mod tests {
         recording.start(&RecordingConfig { target, microphone: false, system_audio: false }).expect("start");
         let video = recording.stop().expect("stop");
         assert_eq!((video.width, video.height), (1920, 1080));
+    }
+
+    /// Fenêtre choisie par le système : la taille réelle vient du fichier produit.
+    #[test]
+    fn metadata_uses_the_size_read_from_the_video() {
+        let Harness { recording, media, .. } = harness();
+        media.set_probed_size((1280, 718));
+        let target = CaptureTarget::Window { window_id: None };
+        recording.start(&RecordingConfig { target, microphone: false, system_audio: false }).expect("start");
+        assert_eq!(media.open_captures(), 1);
+        let video = recording.stop().expect("stop");
+        assert_eq!((video.width, video.height), (1280, 718));
     }
 }

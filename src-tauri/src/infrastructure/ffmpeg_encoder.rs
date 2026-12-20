@@ -2,18 +2,21 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "linux")]
+use std::sync::Mutex;
 use std::sync::OnceLock;
 use std::time::Duration;
 
 use super::audio_devices::{self, AudioDevices};
 use super::ffmpeg_command::{
-    concat_args, concat_list, encoder_profile, encoder_test_args, preview_args, record_args, thumbnail_args,
-    trim_args, video_input,
+    concat_args, concat_list, encoder_profile, encoder_test_args, inspect_args, parse_video_size, preview_args,
+    record_args, thumbnail_args, trim_args, video_input,
 };
 use super::ffmpeg_process::{probe, run, LiveProcess};
+use super::platform::is_wayland_session;
 use crate::application::error::{AppError, AppResult};
 use crate::application::ports::{CapturePlan, MediaEngine, SegmentHandle};
-use crate::domain::capture::ResolvedCapture;
+use crate::domain::capture::{CaptureBackend, ResolvedCapture};
 use crate::domain::encoder::EncoderId;
 use crate::domain::video::TrimRange;
 
@@ -24,6 +27,9 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 pub struct FfmpegEngine {
     encoders: OnceLock<Vec<EncoderId>>,
     audio: OnceLock<AudioDevices>,
+    /// Session du portail (Wayland), ouverte pour tout un enregistrement.
+    #[cfg(target_os = "linux")]
+    portal: Mutex<Option<super::portal::ScreencastSession>>,
 }
 
 impl FfmpegEngine {
@@ -43,6 +49,17 @@ impl FfmpegEngine {
 
     pub fn system_audio_input(&self) -> Option<Vec<String>> {
         self.audio_devices().system.clone()
+    }
+
+    fn audio_inputs(&self, plan: &CapturePlan) -> Vec<Vec<String>> {
+        let devices = self.audio_devices();
+        [
+            plan.microphone.then(|| devices.microphone.clone()).flatten(),
+            plan.system_audio.then(|| devices.system.clone()).flatten(),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
     }
 }
 
@@ -73,15 +90,47 @@ impl MediaEngine for FfmpegEngine {
         self.audio_devices().system.is_some()
     }
 
+    fn capture_backend(&self) -> CaptureBackend {
+        if is_wayland_session() {
+            CaptureBackend::Portal
+        } else {
+            CaptureBackend::Direct
+        }
+    }
+
+    fn open_capture(&self, capture: &ResolvedCapture) -> AppResult<()> {
+        if self.capture_backend() == CaptureBackend::Direct {
+            return Ok(());
+        }
+        #[cfg(target_os = "linux")]
+        {
+            super::portal::ensure_gstreamer()?;
+            let session = super::portal::ScreencastSession::open(capture.mode)?;
+            if let Some(previous) = self.portal.lock()?.replace(session) {
+                previous.close();
+            }
+            Ok(())
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = capture;
+            Err(AppError::Capture("portail réservé à Linux".into()))
+        }
+    }
+
+    fn close_capture(&self) {
+        #[cfg(target_os = "linux")]
+        if let Some(session) = self.portal.lock().ok().and_then(|mut portal| portal.take()) {
+            session.close();
+        }
+    }
+
     fn start_segment(&self, plan: &CapturePlan, output: &Path) -> AppResult<Box<dyn SegmentHandle>> {
-        let devices = self.audio_devices();
-        let audio: Vec<Vec<String>> = [
-            plan.microphone.then(|| devices.microphone.clone()).flatten(),
-            plan.system_audio.then(|| devices.system.clone()).flatten(),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
+        let audio = self.audio_inputs(plan);
+        #[cfg(target_os = "linux")]
+        if let Some(session) = self.portal.lock()?.as_ref() {
+            return super::portal::start_portal_segment(session, plan, &audio, output);
+        }
         let video = video_input(&plan.capture, plan.fps);
         let args = record_args(plan, &video, &audio, output);
         Ok(Box::new(FfmpegSegment(LiveProcess::spawn(&args, WARMUP, false)?)))
@@ -108,10 +157,17 @@ impl MediaEngine for FfmpegEngine {
     }
 
     fn preview_jpeg(&self, capture: &ResolvedCapture) -> AppResult<Vec<u8>> {
+        if self.capture_backend() == CaptureBackend::Portal {
+            return Err(AppError::Capture("aperçu indisponible, la source est choisie au démarrage".into()));
+        }
         let jpeg = run(&preview_args(&video_input(capture, 5)), "aperçu")?;
         if jpeg.is_empty() {
             return Err(AppError::Media("aperçu vide".into()));
         }
         Ok(jpeg)
+    }
+
+    fn video_size(&self, path: &Path) -> Option<(u32, u32)> {
+        parse_video_size(&probe(&inspect_args(path)))
     }
 }

@@ -58,16 +58,24 @@ pub fn pick_devices<T: Clone>(devices: &[(T, String)]) -> (Option<T>, Option<T>)
     (microphone, system)
 }
 
+/// Une source n'est retenue que si elle s'ouvre vraiment : sans serveur son
+/// joignable, l'enregistrement se fait sans elle plutôt que d'échouer.
+#[cfg(target_os = "linux")]
+fn opens(input: &InputArgs) -> bool {
+    let mut args = strings(&["-hide_banner", "-loglevel", "error"]);
+    args.extend(input.iter().cloned());
+    args.extend(strings(&["-t", "0.05", "-f", "null", "-"]));
+    super::ffmpeg_process::run(&args, "audio").is_ok()
+}
+
 #[cfg(target_os = "linux")]
 pub fn detect() -> AudioDevices {
     let devices = probe(&strings(&["-hide_banner", "-devices"]));
     if !devices.lines().any(|l| l.split_whitespace().nth(1) == Some("pulse")) {
         return AudioDevices::default();
     }
-    AudioDevices {
-        microphone: Some(strings(&["-f", "pulse", "-i", "default"])),
-        system: Some(strings(&["-f", "pulse", "-i", "@DEFAULT_MONITOR@"])),
-    }
+    let available = |device: &str| Some(strings(&["-f", "pulse", "-i", device])).filter(opens);
+    AudioDevices { microphone: available("default"), system: available("@DEFAULT_MONITOR@") }
 }
 
 #[cfg(target_os = "windows")]

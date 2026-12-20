@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::error::AppResult;
-use crate::domain::capture::{MonitorInfo, ResolvedCapture, WindowInfo};
+use crate::domain::capture::{CaptureBackend, MonitorInfo, ResolvedCapture, WindowInfo};
 use crate::domain::encoder::EncoderId;
 use crate::domain::geometry::Point;
-use crate::domain::overlay::{AnnotationTool, OverlayPhase};
+use crate::domain::overlay::{AnnotationTool, OverlayPhase, PointerCapture};
 use crate::domain::recording::RecordingState;
 use crate::domain::settings::{CameraSettings, Settings, ShortcutAction, ShortcutMap};
 use crate::domain::video::{TrimRange, VideoMetadata};
@@ -51,11 +51,18 @@ pub trait SegmentHandle: Send {
 pub trait MediaEngine: Send + Sync {
     fn available_encoders(&self) -> Vec<EncoderId>;
     fn system_audio_available(&self) -> bool;
+    fn capture_backend(&self) -> CaptureBackend;
+    /// Ouvre l'accès à la source pour toute la durée d'un enregistrement
+    /// (sélecteur du système sous Wayland ; sans effet en capture directe).
+    fn open_capture(&self, capture: &ResolvedCapture) -> AppResult<()>;
+    fn close_capture(&self);
     fn start_segment(&self, plan: &CapturePlan, output: &Path) -> AppResult<Box<dyn SegmentHandle>>;
     fn concat(&self, segments: &[PathBuf], output: &Path) -> AppResult<()>;
     fn trim(&self, input: &Path, output: &Path, range: TrimRange, encoder: EncoderId) -> AppResult<()>;
     fn thumbnail(&self, input: &Path, output: &Path, at_ms: u64) -> AppResult<()>;
     fn preview_jpeg(&self, capture: &ResolvedCapture) -> AppResult<Vec<u8>>;
+    /// Dimensions réelles d'une vidéo, lues dans le fichier.
+    fn video_size(&self, path: &Path) -> Option<(u32, u32)>;
 }
 
 pub trait LevelMeter: Send + Sync {
@@ -99,7 +106,10 @@ pub trait WindowGateway: Send + Sync {
     fn enter_recording(&self, capture: &ResolvedCapture, camera: &CameraSettings) -> AppResult<()>;
     fn exit_recording(&self) -> AppResult<()>;
     fn apply_camera(&self, camera: &CameraSettings) -> AppResult<()>;
-    fn set_overlay_pass_through(&self, enabled: bool) -> AppResult<()>;
+    /// Vrai si le système applique lui-même des zones de saisie au calque ;
+    /// sinon le service suit le curseur et bascule tout le calque.
+    fn supports_input_regions(&self) -> bool;
+    fn set_overlay_input(&self, capture: &PointerCapture) -> AppResult<()>;
     fn cursor_position(&self) -> Option<Point>;
     fn allow_media_directory(&self, directory: &Path) -> AppResult<()>;
 }

@@ -6,6 +6,7 @@ use super::audio_devices::InputArgs;
 use crate::application::ports::CapturePlan;
 use crate::domain::encoder::EncoderId;
 use crate::domain::capture::ResolvedCapture;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use crate::domain::geometry::Rect;
 use crate::domain::video::TrimRange;
 
@@ -44,20 +45,66 @@ pub fn encoder_profile(id: EncoderId, fps: u32) -> EncoderProfile {
     EncoderProfile { global, pixel_filter, codec: args }
 }
 
-/// Entrée vidéo de la plateforme et recadrage éventuel (relatif à l'image source).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct VideoInput {
-    pub args: InputArgs,
-    pub crop: Option<Rect>,
+/// Recadrage dans l'image source : en pixels quand sa taille est connue
+/// d'avance, en fractions quand elle n'est connue qu'à la lecture (portail).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Crop {
+    #[cfg(target_os = "macos")]
+    Pixels(Rect),
+    #[cfg(target_os = "linux")]
+    Fraction { x: f64, y: f64, width: f64, height: f64 },
 }
 
-fn video_filter(input: &VideoInput, scale: Option<(u32, u32)>, pixel_filter: &str) -> String {
-    let mut chain = Vec::new();
-    if let Some(c) = input.crop {
-        chain.push(format!("crop={}:{}:{}:{}", c.width, c.height, c.x, c.y));
+impl Crop {
+    /// Zone relative à l'écran qui la contient, en fractions de celui-ci.
+    #[cfg(target_os = "linux")]
+    pub fn fraction_of(area: Rect, bounds: Rect) -> Self {
+        let (w, h) = (f64::from(bounds.width.max(1)), f64::from(bounds.height.max(1)));
+        Crop::Fraction {
+            x: f64::from(area.x - bounds.x) / w,
+            y: f64::from(area.y - bounds.y) / h,
+            width: f64::from(area.width) / w,
+            height: f64::from(area.height) / h,
+        }
     }
-    if let Some((w, h)) = scale {
-        chain.push(format!("scale={w}:{h}:flags=lanczos"));
+
+    fn filter(&self) -> String {
+        match *self {
+            #[cfg(target_os = "macos")]
+            Crop::Pixels(c) => format!("crop={}:{}:{}:{}", c.width, c.height, c.x, c.y),
+            // Dimensions paires, exigées par les encodeurs H.264.
+            #[cfg(target_os = "linux")]
+            Crop::Fraction { x, y, width, height } => {
+                format!("crop='trunc(iw*{width:.6}/2)*2':'trunc(ih*{height:.6}/2)*2':'iw*{x:.6}':'ih*{y:.6}'")
+            }
+        }
+    }
+}
+
+/// Entrée vidéo de la plateforme et recadrage éventuel (relatif à l'image source).
+#[derive(Debug, Clone, PartialEq)]
+pub struct VideoInput {
+    pub args: InputArgs,
+    pub crop: Option<Crop>,
+    /// Images reçues par un tube : la taille n'est connue qu'à la lecture.
+    pub piped: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Scale {
+    Exact(u32, u32),
+    MaxHeight(u32),
+}
+
+fn video_filter(input: &VideoInput, scale: Option<Scale>, pixel_filter: &str) -> String {
+    let mut chain = Vec::new();
+    if let Some(crop) = input.crop {
+        chain.push(crop.filter());
+    }
+    match scale {
+        Some(Scale::Exact(w, h)) => chain.push(format!("scale={w}:{h}:flags=lanczos")),
+        Some(Scale::MaxHeight(h)) => chain.push(format!("scale=-2:'trunc(min(ih,{h})/2)*2':flags=lanczos,setsar=1")),
+        None => {}
     }
     chain.push(pixel_filter.to_owned());
     chain.join(",")
@@ -79,7 +126,11 @@ pub fn record_args(plan: &CapturePlan, video: &VideoInput, audio: &[InputArgs], 
     let profile = encoder_profile(plan.encoder, plan.fps);
     let area = plan.capture.area;
     let size = plan.output_size();
-    let scale = (size != (area.width, area.height)).then_some(size);
+    let scale = if video.piped {
+        Some(Scale::MaxHeight(plan.max_height))
+    } else {
+        (size != (area.width, area.height)).then_some(Scale::Exact(size.0, size.1))
+    };
     let mut args = owned(&["-y", "-hide_banner", "-loglevel", "error"]);
     args.extend(profile.global.iter().cloned());
     for input in std::iter::once(&video.args).chain(audio) {
@@ -137,6 +188,22 @@ pub fn trim_args(input: &Path, output: &Path, range: TrimRange, profile: &Encode
     args
 }
 
+/// Inspection d'un fichier : FFmpeg décrit ses flux sur la sortie d'erreur.
+pub fn inspect_args(input: &Path) -> Vec<String> {
+    vec!["-hide_banner".to_owned(), "-i".to_owned(), path(input)]
+}
+
+/// Dimensions du premier flux vidéo, lues dans la description de FFmpeg
+/// (« Stream #0:0: Video: h264 (High), yuv420p, 1920x1080 [SAR 1:1 ...] »).
+pub fn parse_video_size(description: &str) -> Option<(u32, u32)> {
+    let line = description.lines().find(|l| l.contains("Stream #") && l.contains("Video:"))?;
+    line.split_whitespace().find_map(|token| {
+        let (w, h) = token.trim_end_matches([',', ')']).split_once('x')?;
+        let size = (w.parse::<u32>().ok()?, h.parse::<u32>().ok()?);
+        (size.0 > 0 && size.1 > 0).then_some(size)
+    })
+}
+
 pub fn thumbnail_args(input: &Path, output: &Path, at_ms: u64) -> Vec<String> {
     let mut args = owned(&["-y", "-hide_banner", "-loglevel", "error", "-ss"]);
     args.extend([seconds(at_ms), "-i".to_owned(), path(input)]);
@@ -181,7 +248,26 @@ pub fn video_input(capture: &ResolvedCapture, fps: u32) -> VideoInput {
             "-i".into(), format!("{display}+{},{}", a.x, a.y),
         ],
         crop: None,
+        piped: false,
     }
+}
+
+/// Descripteur par lequel FFmpeg reçoit le flux du portail. Lu comme un
+/// fichier (`/dev/fd/3`) : FFmpeg garde ainsi son entrée standard pour `q`,
+/// ce qu'il désactive pour une entrée `pipe:`.
+#[cfg(target_os = "linux")]
+pub const PORTAL_VIDEO_FD: i32 = 3;
+
+/// Wayland : images du portail en YUV4MPEG, dont l'en-tête donne la taille.
+/// Une zone est recadrée en fractions de l'écran partagé.
+#[cfg(target_os = "linux")]
+pub fn portal_video_input(capture: &ResolvedCapture) -> VideoInput {
+    let crop = match capture.mode {
+        crate::domain::capture::CaptureMode::Region => Crop::fraction_of(capture.area, capture.monitor.bounds),
+        _ => Crop::Fraction { x: 0.0, y: 0.0, width: 1.0, height: 1.0 },
+    };
+    let input = format!("/dev/fd/{PORTAL_VIDEO_FD}");
+    VideoInput { args: owned(&["-f", "yuv4mpegpipe", "-i", &input]), crop: Some(crop), piped: true }
 }
 
 /// Windows : `gdigrab` sur le bureau avec décalage.
@@ -197,6 +283,7 @@ pub fn video_input(capture: &ResolvedCapture, fps: u32) -> VideoInput {
             "-i".into(), "desktop".into(),
         ],
         crop: None,
+        piped: false,
     }
 }
 
@@ -211,19 +298,21 @@ pub fn video_input(capture: &ResolvedCapture, fps: u32) -> VideoInput {
             "-framerate".into(), fps.to_string(),
             "-i".into(), format!("{}:none", super::macos_screen::device_index(capture.monitor.index)),
         ],
-        crop: (!full).then_some(relative),
+        crop: (!full).then_some(Crop::Pixels(relative)),
+        piped: false,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::capture::MonitorInfo;
+    use crate::domain::capture::{CaptureMode, MonitorInfo};
+    use crate::domain::geometry::Rect;
 
     fn plan(encoder: EncoderId, height: u32) -> CapturePlan {
         let monitor = MonitorInfo { id: "m".into(), index: 0, name: "Écran 1".into(), bounds: Rect { x: 0, y: 0, width: 3840, height: 2160 }, scale_factor: 2.0 };
         CapturePlan {
-            capture: ResolvedCapture { monitor, area: Rect { x: 0, y: 0, width: 3840, height: 2160 } },
+            capture: ResolvedCapture { mode: CaptureMode::Screen, monitor, area: Rect { x: 0, y: 0, width: 3840, height: 2160 } },
             fps: 60,
             max_height: height,
             encoder,
@@ -233,16 +322,20 @@ mod tests {
     }
 
     fn video() -> VideoInput {
-        VideoInput { args: owned(&["-f", "x11grab", "-i", ":0+0,0"]), crop: None }
+        VideoInput { args: owned(&["-f", "x11grab", "-i", ":0+0,0"]), crop: None, piped: false }
+    }
+
+    fn graph(args: &[String]) -> String {
+        args.iter().skip_while(|a| *a != "-filter_complex").nth(1).cloned().unwrap_or_default()
     }
 
     #[test]
     fn mixes_microphone_and_system_audio_in_one_pipeline() {
         let audio = vec![owned(&["-f", "pulse", "-i", "default"]), owned(&["-f", "pulse", "-i", "@DEFAULT_MONITOR@"])];
         let args = record_args(&plan(EncoderId::Libx264, 1080), &video(), &audio, Path::new("/tmp/s.mkv"));
-        let graph = args.iter().skip_while(|a| *a != "-filter_complex").nth(1).cloned().unwrap_or_default();
+        assert!(!args.iter().any(|a| a == "-shortest"));
         assert_eq!(
-            graph,
+            graph(&args),
             "[0:v]scale=1920:1080:flags=lanczos,format=yuv420p[v];[1:a][2:a]amix=inputs=2:duration=longest:dropout_transition=0,aresample=async=1[a]"
         );
         assert_eq!(args.iter().filter(|a| *a == "-thread_queue_size").count(), 3);
@@ -270,5 +363,29 @@ mod tests {
         let args = trim_args(Path::new("/a.mp4"), Path::new("/b.mp4"), TrimRange { start_ms: 1_500, end_ms: 4_000 }, &profile);
         assert!(args.windows(2).any(|w| w[0] == "-ss" && w[1] == "1.500"));
         assert!(args.windows(2).any(|w| w[0] == "-t" && w[1] == "2.500"));
+    }
+
+    /// Wayland : taille inconnue d'avance, zone en fractions de l'écran partagé.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn portal_region_is_cropped_in_fractions() {
+        let mut plan = plan(EncoderId::Libx264, 1080);
+        plan.capture.mode = CaptureMode::Region;
+        plan.capture.area = Rect { x: 960, y: 540, width: 1920, height: 1080 };
+        let input = portal_video_input(&plan.capture);
+        let args = record_args(&plan, &input, &[], Path::new("/tmp/s.mkv"));
+        assert!(args.windows(4).any(|w| w == ["-f", "yuv4mpegpipe", "-i", "/dev/fd/3"]));
+        assert_eq!(
+            graph(&args),
+            "[0:v]crop='trunc(iw*0.500000/2)*2':'trunc(ih*0.500000/2)*2':'iw*0.250000':'ih*0.250000',\
+             scale=-2:'trunc(min(ih,1080)/2)*2':flags=lanczos,setsar=1,format=yuv420p[v]"
+        );
+    }
+
+    #[test]
+    fn reads_video_size_from_ffmpeg_description() {
+        let description = "Input #0, matroska,webm, from 'a.mkv':\n  Stream #0:0: Video: h264 (High) (avc1 / 0x31637661), yuv420p(progressive), 1366x768 [SAR 1:1 DAR 683:384], 30 fps\n  Stream #0:1: Audio: aac";
+        assert_eq!(parse_video_size(description), Some((1366, 768)));
+        assert_eq!(parse_video_size("Stream #0:0: Audio: aac, 48000 Hz"), None);
     }
 }

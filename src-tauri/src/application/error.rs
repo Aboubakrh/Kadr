@@ -13,6 +13,9 @@ pub enum AppError {
     Serialization(#[from] serde_json::Error),
     #[error("FFmpeg : {0}")]
     Media(String),
+    /// Accès à l'image de l'écran (portail du système, flux PipeWire).
+    #[error("partage de l'écran : {0}")]
+    Capture(String),
     #[error("fenêtre : {0}")]
     Window(String),
     #[error("raccourci : {0}")]

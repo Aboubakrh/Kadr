@@ -12,10 +12,11 @@ use super::ports::*;
 use super::recording_service::{RecordingDeps, RecordingService};
 use super::settings_service::SettingsService;
 use super::shortcut_coordinator::ShortcutCoordinator;
-use crate::domain::capture::{MonitorInfo, ResolvedCapture, WindowInfo};
+use crate::domain::capture::{CaptureBackend, MonitorInfo, ResolvedCapture, WindowInfo};
 use crate::domain::encoder::EncoderId;
 use crate::domain::error::DomainError;
 use crate::domain::geometry::{Point, Rect};
+use crate::domain::overlay::PointerCapture;
 use crate::domain::settings::{CameraSettings, Settings, ShortcutAction};
 use crate::domain::video::{TrimRange, VideoMetadata};
 
@@ -68,14 +69,18 @@ impl EventPublisher for RecordingPublisher {
 
 #[derive(Default)]
 pub struct FakeWindows {
-    pass_through: Mutex<Option<bool>>,
+    input: Mutex<Option<PointerCapture>>,
+    input_regions: bool,
     cursor: Mutex<Option<Point>>,
     fail_enter: AtomicBool,
 }
 
 impl FakeWindows {
-    pub fn pass_through(&self) -> Option<bool> {
-        self.pass_through.lock().ok().and_then(|p| *p)
+    pub fn with_input_regions() -> Self {
+        Self { input_regions: true, ..Self::default() }
+    }
+    pub fn input(&self) -> Option<PointerCapture> {
+        self.input.lock().ok().and_then(|p| p.clone())
     }
     pub fn move_cursor(&self, x: i32, y: i32) {
         if let Ok(mut cursor) = self.cursor.lock() {
@@ -103,8 +108,11 @@ impl WindowGateway for FakeWindows {
     fn apply_camera(&self, _: &CameraSettings) -> AppResult<()> {
         Ok(())
     }
-    fn set_overlay_pass_through(&self, enabled: bool) -> AppResult<()> {
-        *self.pass_through.lock()? = Some(enabled);
+    fn supports_input_regions(&self) -> bool {
+        self.input_regions
+    }
+    fn set_overlay_input(&self, capture: &PointerCapture) -> AppResult<()> {
+        *self.input.lock()? = Some(capture.clone());
         Ok(())
     }
     fn cursor_position(&self) -> Option<Point> {
@@ -117,6 +125,8 @@ impl WindowGateway for FakeWindows {
 
 #[derive(Default)]
 pub struct FakeMedia {
+    probed: Mutex<Option<(u32, u32)>>,
+    open_captures: AtomicUsize,
     segments: AtomicUsize,
     running: Arc<AtomicUsize>,
     concatenated: AtomicUsize,
@@ -131,6 +141,15 @@ impl FakeMedia {
     }
     pub fn concatenated(&self) -> usize {
         self.concatenated.load(Ordering::SeqCst)
+    }
+    /// Taille « lue dans le fichier », distincte de l'estimation du plan.
+    pub fn set_probed_size(&self, size: (u32, u32)) {
+        if let Ok(mut probed) = self.probed.lock() {
+            *probed = Some(size);
+        }
+    }
+    pub fn open_captures(&self) -> usize {
+        self.open_captures.load(Ordering::SeqCst)
     }
 }
 
@@ -150,6 +169,16 @@ impl MediaEngine for FakeMedia {
     fn system_audio_available(&self) -> bool {
         true
     }
+    fn capture_backend(&self) -> CaptureBackend {
+        CaptureBackend::Direct
+    }
+    fn open_capture(&self, _: &ResolvedCapture) -> AppResult<()> {
+        self.open_captures.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+    fn close_capture(&self) {
+        self.open_captures.fetch_sub(1, Ordering::SeqCst);
+    }
     fn start_segment(&self, _: &CapturePlan, _: &Path) -> AppResult<Box<dyn SegmentHandle>> {
         self.segments.fetch_add(1, Ordering::SeqCst);
         self.running.fetch_add(1, Ordering::SeqCst);
@@ -167,6 +196,9 @@ impl MediaEngine for FakeMedia {
     }
     fn preview_jpeg(&self, _: &ResolvedCapture) -> AppResult<Vec<u8>> {
         Ok(vec![0xFF, 0xD8])
+    }
+    fn video_size(&self, _: &Path) -> Option<(u32, u32)> {
+        self.probed.lock().ok().and_then(|p| *p)
     }
 }
 
