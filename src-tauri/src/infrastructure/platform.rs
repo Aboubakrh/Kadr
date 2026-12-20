@@ -2,8 +2,11 @@
 
 /// Session Wayland : l'image de l'écran n'est accessible que par le portail
 /// du système, qui fait choisir la source à l'utilisateur.
+/// `XDG_SESSION_TYPE` couvre les terminaux qui ne transmettent pas
+/// `WAYLAND_DISPLAY` (certains terminaux intégrés aux éditeurs).
 pub fn is_wayland_session() -> bool {
-    cfg!(target_os = "linux") && std::env::var_os("WAYLAND_DISPLAY").is_some()
+    let session = std::env::var("XDG_SESSION_TYPE").unwrap_or_default();
+    cfg!(target_os = "linux") && (std::env::var_os("WAYLAND_DISPLAY").is_some() || session == "wayland")
 }
 
 /// Sous Wayland, les fenêtres de Kadr passent par XWayland : leur position, le

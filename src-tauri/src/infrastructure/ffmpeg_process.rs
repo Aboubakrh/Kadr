@@ -34,11 +34,21 @@ pub fn command(args: &[String]) -> Command {
     command
 }
 
+/// Résumés génériques que FFmpeg imprime après la vraie cause d'un échec.
+const SUMMARIES: [&str; 4] = ["Error opening input", "Error opening output", "Conversion failed", "Exiting normally"];
+
+/// Ligne d'erreur la plus parlante : la dernière qui n'est pas un résumé.
 fn last_line(stderr: &str) -> &str {
-    stderr.lines().rev().map(str::trim).find(|l| !l.is_empty()).unwrap_or("échec")
+    let lines = || stderr.lines().rev().map(str::trim).filter(|l| !l.is_empty());
+    lines()
+        .find(|line| !SUMMARIES.iter().any(|summary| line.contains(summary)))
+        .or_else(|| lines().next())
+        .unwrap_or("échec")
 }
 
+/// Le détail complet reste dans le terminal ; l'interface reçoit la cause.
 fn failure(context: &str, stderr: &str) -> AppError {
+    eprintln!("[kadr] {context} : échec de FFmpeg\n{}", stderr.trim_end());
     AppError::Media(format!("{context} : {}", last_line(stderr)))
 }
 
@@ -147,5 +157,24 @@ impl LiveProcess {
     pub fn kill(mut self) {
         self.child.kill().ok();
         self.child.wait().ok();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reports_the_cause_rather_than_the_summary() {
+        let stderr = "[x11grab @ 0x1] Capture area 2880x1800 at position 0.0 outside the screen size 1440x900\n\
+                      [in#0 @ 0x2] Error opening input: Invalid argument\n\
+                      Error opening input file :0+0,0.\n\
+                      Error opening input files: Invalid argument\n";
+        assert_eq!(
+            last_line(stderr),
+            "[x11grab @ 0x1] Capture area 2880x1800 at position 0.0 outside the screen size 1440x900"
+        );
+        let only_summary = "Error opening input files: Invalid argument";
+        assert_eq!(last_line(only_summary), only_summary);
     }
 }
