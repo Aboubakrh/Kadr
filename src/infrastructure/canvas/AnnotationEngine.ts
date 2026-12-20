@@ -1,13 +1,5 @@
-import {
-  addLaserPoint,
-  appendPoint,
-  createStroke,
-  pruneLaserTrail,
-  type AnnotationColorId,
-  type AnnotationTool,
-  type LaserTrail,
-  type Stroke,
-} from '@/domain/annotation';
+import { addLaserPoint, appendPoint, createStroke, pruneLaserTrail } from '@/domain/annotation';
+import type { AnnotationColorId, AnnotationTool, LaserTrail, Stroke } from '@/domain/annotation';
 import type { Point } from '@/domain/shared/geometry';
 import { drawLaser, drawStroke } from './renderer';
 

@@ -23,12 +23,13 @@ export function VideoPlayer({ video, trim, onTrimChange }: VideoPlayerProps) {
 
   return (
     <div className="w-full max-w-[900px] mx-auto bg-surface-container-lowest rounded-lg border border-outline-variant overflow-hidden flex flex-col">
-      <div className="aspect-video w-full bg-on-surface relative overflow-hidden border-b border-outline-variant">
+      <div className="aspect-video w-full bg-surface-container-lowest relative overflow-hidden border-b border-outline-variant">
         <video
           ref={playback.videoRef}
           key={source}
           src={source}
           preload="metadata"
+          poster={video.thumbnailPath === null ? undefined : ports.storage.mediaUrl(video.thumbnailPath)}
           className="w-full h-full object-contain"
           onClick={playback.toggle}
         />
