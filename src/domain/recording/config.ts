@@ -2,6 +2,12 @@ import type { Rect } from '../shared/geometry';
 
 export type CaptureMode = 'screen' | 'window' | 'region';
 
+/**
+ * Accès à l'image de l'écran : direct, ou par le portail du système (Wayland),
+ * qui fait choisir l'écran ou la fenêtre au démarrage de l'enregistrement.
+ */
+export type CaptureBackend = 'direct' | 'portal';
+
 export const CAPTURE_MODES: readonly CaptureMode[] = ['screen', 'window', 'region'];
 
 export interface MonitorInfo {
@@ -19,7 +25,8 @@ export interface WindowInfo {
 
 export type CaptureTarget =
   | { readonly kind: 'screen'; readonly monitorId: string }
-  | { readonly kind: 'window'; readonly windowId: string }
+  /** `null` : fenêtre choisie dans le sélecteur du système. */
+  | { readonly kind: 'window'; readonly windowId: string | null }
   | { readonly kind: 'region'; readonly monitorId: string; readonly area: Rect };
 
 export interface RecordingConfig {

@@ -37,6 +37,24 @@ pub fn should_pass_through(
     }
 }
 
+/// Zones du calque qui reçoivent le pointeur ; ailleurs les clics le traversent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PointerCapture {
+    Everywhere,
+    /// Rectangles relatifs à la fenêtre du calque (px logiques) ; vide : aucun.
+    Only(Vec<Rect>),
+}
+
+/// Version déclarative de [`should_pass_through`] pour les systèmes qui savent
+/// restreindre la saisie d'une fenêtre à des zones (forme d'entrée X11/GTK) :
+/// aucun suivi du curseur n'est alors nécessaire.
+pub fn pointer_capture(phase: OverlayPhase, tool: AnnotationTool, interactive: &[Rect]) -> PointerCapture {
+    if phase != OverlayPhase::Recording || tool != AnnotationTool::Cursor {
+        return PointerCapture::Everywhere;
+    }
+    PointerCapture::Only(interactive.to_vec())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -61,5 +79,12 @@ mod tests {
         assert!(!should_pass_through(OverlayPhase::Recording, AnnotationTool::Brush, p, &[DOCK]));
         assert!(!should_pass_through(OverlayPhase::Recording, AnnotationTool::Laser, p, &[DOCK]));
         assert!(!should_pass_through(OverlayPhase::Selecting, AnnotationTool::Cursor, p, &[DOCK]));
+    }
+
+    #[test]
+    fn input_regions_follow_the_tool() {
+        assert_eq!(pointer_capture(OverlayPhase::Recording, AnnotationTool::Cursor, &[DOCK]), PointerCapture::Only(vec![DOCK]));
+        assert_eq!(pointer_capture(OverlayPhase::Recording, AnnotationTool::Brush, &[DOCK]), PointerCapture::Everywhere);
+        assert_eq!(pointer_capture(OverlayPhase::Selecting, AnnotationTool::Cursor, &[]), PointerCapture::Everywhere);
     }
 }

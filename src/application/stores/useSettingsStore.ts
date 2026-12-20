@@ -17,7 +17,7 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 export function createSettingsStore(storage: IStoragePort, capture: ICapturePort) {
   const store = create<SettingsStore>()((set, get) => ({
     settings: null,
-    capabilities: { encoders: [], systemAudio: false },
+    capabilities: { encoders: [], systemAudio: false, captureBackend: 'direct' },
     error: null,
     load: async () => {
       const [settings, capabilities] = await Promise.all([storage.getSettings(), capture.capabilities()]);

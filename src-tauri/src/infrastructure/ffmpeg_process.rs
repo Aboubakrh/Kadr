@@ -34,9 +34,12 @@ pub fn command(args: &[String]) -> Command {
     command
 }
 
+fn last_line(stderr: &str) -> &str {
+    stderr.lines().rev().map(str::trim).find(|l| !l.is_empty()).unwrap_or("échec")
+}
+
 fn failure(context: &str, stderr: &str) -> AppError {
-    let detail = stderr.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("échec");
-    AppError::Media(format!("{context} : {}", detail.trim()))
+    AppError::Media(format!("{context} : {}", last_line(stderr)))
 }
 
 /// Exécute FFmpeg jusqu'au bout et renvoie sa sortie standard.
@@ -58,7 +61,7 @@ pub fn probe(args: &[String]) -> String {
         .unwrap_or_default()
 }
 
-/// Processus FFmpeg long (capture) arrêté proprement par la commande `q`.
+/// Processus long (capture) arrêté proprement par la commande `q`.
 pub struct LiveProcess {
     child: Child,
     stdin: Option<ChildStdin>,
@@ -68,7 +71,16 @@ pub struct LiveProcess {
 impl LiveProcess {
     pub fn spawn(args: &[String], warmup: Duration, pipe_stdout: bool) -> AppResult<Self> {
         let stdout = if pipe_stdout { Stdio::piped() } else { Stdio::null() };
-        let mut child = command(args).stdin(Stdio::piped()).stdout(stdout).stderr(Stdio::piped()).spawn()?;
+        let mut process = Self::launch(command(args).stdin(Stdio::piped()).stdout(stdout))?;
+        thread::sleep(warmup);
+        process.ensure_running("démarrage de la capture")?;
+        Ok(process)
+    }
+
+    /// Démarre une commande dont l'appelant a réglé l'entrée et la sortie ;
+    /// la fin de la sortie d'erreur est conservée pour les messages d'échec.
+    pub fn launch(command: &mut Command) -> AppResult<Self> {
+        let mut child = command.stderr(Stdio::piped()).spawn()?;
         let stdin = child.stdin.take();
         let stderr = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_TAIL)));
         if let Some(pipe) = child.stderr.take() {
@@ -84,12 +96,25 @@ impl LiveProcess {
                 }
             });
         }
-        let mut process = Self { child, stdin, stderr };
-        thread::sleep(warmup);
-        if process.child.try_wait()?.is_some() {
-            return Err(failure("démarrage de la capture", &process.stderr_tail()));
+        Ok(Self { child, stdin, stderr })
+    }
+
+    /// Erreur si le processus s'est déjà terminé, avec sa dernière ligne d'erreur.
+    pub fn ensure_running(&mut self, context: &str) -> AppResult<()> {
+        match self.child.try_wait()? {
+            Some(_) => Err(self.error(context)),
+            None => Ok(()),
         }
-        Ok(process)
+    }
+
+    pub fn error(&self, context: &str) -> AppError {
+        failure(context, &self.stderr_tail())
+    }
+
+    /// Dernière ligne d'erreur, pour un message propre à l'appelant.
+    #[cfg(target_os = "linux")]
+    pub fn last_error(&self) -> String {
+        last_line(&self.stderr_tail()).to_owned()
     }
 
     fn stderr_tail(&self) -> String {
@@ -104,7 +129,7 @@ impl LiveProcess {
         let deadline = Instant::now() + timeout;
         loop {
             if let Some(status) = self.child.try_wait()? {
-                return if status.success() { Ok(()) } else { Err(failure("finalisation", &self.stderr_tail())) };
+                return if status.success() { Ok(()) } else { Err(self.error("finalisation")) };
             }
             if Instant::now() >= deadline {
                 self.child.kill()?;

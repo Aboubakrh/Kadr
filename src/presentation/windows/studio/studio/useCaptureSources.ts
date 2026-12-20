@@ -10,6 +10,8 @@ export interface CaptureSources {
   readonly monitor: MonitorInfo | null;
   readonly window: WindowInfo | null;
   readonly selection: CaptureSelection;
+  /** Sous Wayland, la source est choisie dans le sélecteur du système. */
+  readonly systemPicker: boolean;
   readonly selectMonitor: (id: string) => void;
   readonly selectWindow: (id: string) => void;
   readonly refreshWindows: () => void;
@@ -20,6 +22,7 @@ export function useCaptureSources(settings: Settings | null): CaptureSources {
   const [monitors, setMonitors] = useState<readonly MonitorInfo[]>([]);
   const [windows, setWindows] = useState<readonly WindowInfo[]>([]);
   const [windowId, setWindowId] = useState<string | null>(null);
+  const systemPicker = useSettingsStore((s) => s.capabilities.captureBackend === 'portal');
 
   useEffect(() => {
     void ports.capture.listMonitors().then(setMonitors);
@@ -30,16 +33,16 @@ export function useCaptureSources(settings: Settings | null): CaptureSources {
   }, []);
 
   useEffect(() => {
-    if (settings?.capture.mode === 'window') refreshWindows();
-  }, [settings?.capture.mode, refreshWindows]);
+    if (settings?.capture.mode === 'window' && !systemPicker) refreshWindows();
+  }, [settings?.capture.mode, systemPicker, refreshWindows]);
 
   const wantedMonitor = settings?.capture.monitorId ?? null;
   const monitor = monitors.find((m) => m.id === wantedMonitor) ?? monitors[0] ?? null;
   const window = windows.find((w) => w.id === windowId) ?? null;
 
   const selection = useMemo<CaptureSelection>(
-    () => ({ monitorId: monitor?.id ?? null, windowId: window?.id ?? null }),
-    [monitor?.id, window?.id],
+    () => ({ monitorId: monitor?.id ?? null, windowId: window?.id ?? null, systemPicker }),
+    [monitor?.id, window?.id, systemPicker],
   );
 
   return {
@@ -48,6 +51,7 @@ export function useCaptureSources(settings: Settings | null): CaptureSources {
     monitor,
     window,
     selection,
+    systemPicker,
     selectMonitor: (id) => {
       void useSettingsStore.getState().update('capture', { monitorId: id });
     },

@@ -12,6 +12,15 @@ pub enum CaptureMode {
     Region,
 }
 
+/// Accès à l'image de l'écran : direct (X11, Windows, macOS) ou par le
+/// portail du système (Wayland), qui fait choisir la source à l'utilisateur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CaptureBackend {
+    Direct,
+    Portal,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MonitorInfo {
@@ -35,7 +44,8 @@ pub struct WindowInfo {
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum CaptureTarget {
     Screen { monitor_id: String },
-    Window { window_id: String },
+    /// `None` : fenêtre choisie dans le sélecteur du système (portail).
+    Window { window_id: Option<String> },
     Region { monitor_id: String, area: Rect },
 }
 
@@ -48,8 +58,11 @@ pub struct RecordingConfig {
 }
 
 /// Zone effectivement capturée : l'écran qui la contient et le rectangle absolu.
+/// Pour une fenêtre choisie par le système, la zone est l'écran entier
+/// (simple estimation : la taille réelle est lue dans la vidéo produite).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedCapture {
+    pub mode: CaptureMode,
     pub monitor: MonitorInfo,
     pub area: Rect,
 }
@@ -69,14 +82,19 @@ pub fn resolve_target(
             .cloned()
             .ok_or_else(|| DomainError::NotFound(format!("écran {id}")))
     };
-    let (monitor, wanted) = match target {
+    let (mode, monitor, wanted) = match target {
         CaptureTarget::Screen { monitor_id } => {
             let m = find_monitor(monitor_id)?;
             let bounds = m.bounds;
-            (m, bounds)
+            (CaptureMode::Screen, m, bounds)
         }
-        CaptureTarget::Region { monitor_id, area } => (find_monitor(monitor_id)?, *area),
-        CaptureTarget::Window { window_id } => {
+        CaptureTarget::Region { monitor_id, area } => (CaptureMode::Region, find_monitor(monitor_id)?, *area),
+        CaptureTarget::Window { window_id: None } => {
+            let m = monitors.first().cloned().ok_or_else(|| DomainError::NotFound("écran".into()))?;
+            let bounds = m.bounds;
+            (CaptureMode::Window, m, bounds)
+        }
+        CaptureTarget::Window { window_id: Some(window_id) } => {
             let window = windows
                 .iter()
                 .find(|w| &w.id == window_id)
@@ -91,7 +109,7 @@ pub fn resolve_target(
                 .or_else(|| monitors.first())
                 .cloned()
                 .ok_or_else(|| DomainError::NotFound("écran".into()))?;
-            (m, window.bounds)
+            (CaptureMode::Window, m, window.bounds)
         }
     };
     let area = wanted
@@ -102,7 +120,7 @@ pub fn resolve_target(
             width: wanted.width,
             height: wanted.height,
         })?;
-    Ok(ResolvedCapture { monitor, area })
+    Ok(ResolvedCapture { mode, monitor, area })
 }
 
 #[cfg(test)]
@@ -125,9 +143,23 @@ mod tests {
     #[test]
     fn window_is_clamped_to_its_monitor() {
         let w = WindowInfo { id: "w".into(), title: "Éditeur".into(), bounds: Rect { x: 1800, y: 100, width: 401, height: 301 } };
-        let r = resolve_target(&CaptureTarget::Window { window_id: "w".into() }, &monitors(), &[w]).expect("fenêtre");
+        let r = resolve_target(&CaptureTarget::Window { window_id: Some("w".into()) }, &monitors(), &[w]).expect("fenêtre");
         assert_eq!(r.monitor.id, "b");
         assert_eq!(r.area, Rect { x: 1920, y: 100, width: 280, height: 300 });
+    }
+
+    #[test]
+    fn system_picked_window_spans_first_monitor() {
+        let r = resolve_target(&CaptureTarget::Window { window_id: None }, &monitors(), &[]).expect("fenêtre");
+        assert_eq!((r.mode, r.monitor.id.as_str()), (CaptureMode::Window, "a"));
+        assert_eq!(r.area, monitors()[0].bounds);
+    }
+
+    /// Le front envoie `windowId: null` pour une fenêtre choisie par le portail.
+    #[test]
+    fn window_target_accepts_null_id() {
+        let target: CaptureTarget = serde_json::from_str(r#"{"kind":"window","windowId":null}"#).expect("json");
+        assert_eq!(target, CaptureTarget::Window { window_id: None });
     }
 
     #[test]
