@@ -3,6 +3,8 @@
 pub mod audio_devices;
 pub mod audio_meter;
 pub mod capture_targets;
+#[cfg(target_os = "windows")]
+pub mod desktop_duplication;
 pub mod ffmpeg_command;
 pub mod ffmpeg_encoder;
 pub mod ffmpeg_process;

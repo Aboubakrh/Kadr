@@ -2,6 +2,8 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "windows")]
+use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(target_os = "linux")]
 use std::sync::Mutex;
 use std::sync::OnceLock;
@@ -12,6 +14,8 @@ use super::ffmpeg_command::{
     concat_args, concat_list, encoder_profile, encoder_test_args, input_queue_test_args, inspect_args,
     parse_video_size, preview_args, record_args, thumbnail_args, trim_args, video_input,
 };
+#[cfg(target_os = "windows")]
+use super::ffmpeg_command::desktop_duplication_input;
 use super::ffmpeg_process::{probe, run, succeeds, LiveProcess};
 use super::platform::is_wayland_session;
 use crate::application::error::{AppError, AppResult};
@@ -31,6 +35,12 @@ pub struct FfmpegEngine {
     /// Session du portail (Wayland), ouverte pour tout un enregistrement.
     #[cfg(target_os = "linux")]
     portal: Mutex<Option<super::portal::ScreencastSession>>,
+    /// Windows : FFmpeg propose la duplication du bureau (`ddagrab`).
+    #[cfg(target_os = "windows")]
+    duplication: OnceLock<bool>,
+    /// Windows : la duplication a échoué une fois, `gdigrab` prend le relais.
+    #[cfg(target_os = "windows")]
+    duplication_failed: AtomicBool,
 }
 
 impl FfmpegEngine {
@@ -43,6 +53,34 @@ impl FfmpegEngine {
         self.available_encoders();
         self.audio_devices();
         self.input_queue();
+        #[cfg(target_os = "windows")]
+        self.duplication_listed();
+    }
+
+    #[cfg(target_os = "windows")]
+    fn duplication_listed(&self) -> bool {
+        *self.duplication.get_or_init(|| {
+            probe(&["-hide_banner".to_owned(), "-filters".to_owned()]).split_whitespace().any(|w| w == "ddagrab")
+        })
+    }
+
+    /// Windows : segment par duplication du bureau, si FFmpeg la propose et
+    /// que l'écran dépend de l'adaptateur par défaut. `None` : passer à `gdigrab`.
+    #[cfg(target_os = "windows")]
+    fn start_duplication(&self, plan: &CapturePlan, audio: &[Vec<String>], output: &Path) -> Option<FfmpegSegment> {
+        if self.duplication_failed.load(Ordering::Relaxed) || !self.duplication_listed() {
+            return None;
+        }
+        let (index, area) = super::desktop_duplication::locate(plan.capture.area)?;
+        let video = desktop_duplication_input(index, area, plan.fps);
+        match LiveProcess::spawn(&record_args(plan, &video, audio, output, self.input_queue()), WARMUP, false) {
+            Ok(process) => Some(FfmpegSegment(process)),
+            Err(error) => {
+                eprintln!("[kadr] duplication du bureau indisponible, repli sur gdigrab : {error}");
+                self.duplication_failed.store(true, Ordering::Relaxed);
+                None
+            }
+        }
     }
 
     fn input_queue(&self) -> bool {
@@ -146,6 +184,10 @@ impl MediaEngine for FfmpegEngine {
         #[cfg(target_os = "linux")]
         if let Some(session) = self.portal.lock()?.as_ref() {
             return super::portal::start_portal_segment(session, plan, &audio, output, self.input_queue());
+        }
+        #[cfg(target_os = "windows")]
+        if let Some(segment) = self.start_duplication(plan, &audio, output) {
+            return Ok(Box::new(segment));
         }
         let video = video_input(&plan.capture, plan.fps);
         let args = record_args(plan, &video, &audio, output, self.input_queue());

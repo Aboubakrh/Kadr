@@ -6,7 +6,6 @@ use super::audio_devices::InputArgs;
 use crate::application::ports::CapturePlan;
 use crate::domain::encoder::EncoderId;
 use crate::domain::capture::ResolvedCapture;
-#[cfg(any(target_os = "linux", target_os = "macos"))]
 use crate::domain::geometry::Rect;
 use crate::domain::video::TrimRange;
 
@@ -34,7 +33,7 @@ pub fn encoder_profile(id: EncoderId, fps: u32) -> EncoderProfile {
     let gop = (fps * 2).to_string();
     let (global, pixel_filter, codec): (Vec<String>, &'static str, Vec<&str>) = match id {
         EncoderId::Nvenc => (vec![], "format=yuv420p", vec!["-preset", "p4", "-rc", "vbr", "-cq", "21", "-b:v", "0"]),
-        EncoderId::Qsv => (vec![], "format=nv12", vec!["-global_quality", "21"]),
+        EncoderId::Qsv => (vec![], "format=nv12", vec!["-preset", "veryfast", "-global_quality", "21"]),
         EncoderId::Vaapi => (owned(&["-vaapi_device", "/dev/dri/renderD128"]), "format=nv12,hwupload", vec!["-qp", "21"]),
         EncoderId::VideoToolbox => (vec![], "format=nv12", vec!["-b:v", "12M", "-realtime", "1"]),
         EncoderId::Libx264 => (vec![], "format=yuv420p", vec!["-preset", "veryfast", "-crf", "21"]),
@@ -88,6 +87,8 @@ pub struct VideoInput {
     pub crop: Option<Crop>,
     /// Images reçues par un tube : la taille n'est connue qu'à la lecture.
     pub piped: bool,
+    /// Images en mémoire graphique (Direct3D 11) : rapatriées avant le filtrage.
+    pub gpu_frames: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +99,9 @@ enum Scale {
 
 fn video_filter(input: &VideoInput, scale: Option<Scale>, pixel_filter: &str) -> String {
     let mut chain = Vec::new();
+    if input.gpu_frames {
+        chain.push("hwdownload,format=bgra".to_owned());
+    }
     if let Some(crop) = input.crop {
         chain.push(crop.filter());
     }
@@ -271,6 +275,7 @@ pub fn video_input(capture: &ResolvedCapture, fps: u32) -> VideoInput {
         ],
         crop: None,
         piped: false,
+        gpu_frames: false,
     }
 }
 
@@ -289,10 +294,23 @@ pub fn portal_video_input(capture: &ResolvedCapture) -> VideoInput {
         _ => Crop::Fraction { x: 0.0, y: 0.0, width: 1.0, height: 1.0 },
     };
     let input = format!("/dev/fd/{PORTAL_VIDEO_FD}");
-    VideoInput { args: owned(&["-f", "yuv4mpegpipe", "-i", &input]), crop: Some(crop), piped: true }
+    VideoInput { args: owned(&["-f", "yuv4mpegpipe", "-i", &input]), crop: Some(crop), piped: true, gpu_frames: false }
 }
 
-/// Windows : `gdigrab` sur le bureau avec décalage.
+/// Windows : duplication du bureau (`ddagrab`). L'image est copiée par la
+/// carte graphique, ce qui tient 60 i/s sans saccade. `output` : sortie DXGI
+/// de l'écran capturé ; `area` : zone relative à cette sortie.
+#[cfg(any(target_os = "windows", test))]
+pub fn desktop_duplication_input(output: u32, area: Rect, fps: u32) -> VideoInput {
+    let source = format!(
+        "ddagrab=output_idx={output}:framerate={fps}:draw_mouse=1:offset_x={}:offset_y={}:video_size={}x{}",
+        area.x, area.y, area.width, area.height
+    );
+    VideoInput { args: owned(&["-f", "lavfi", "-i", &source]), crop: None, piped: false, gpu_frames: true }
+}
+
+/// Windows, repli : `gdigrab` sur le bureau avec décalage. Lent (copie GDI
+/// par le processeur), il ne sert que si la duplication du bureau échoue.
 #[cfg(target_os = "windows")]
 pub fn video_input(capture: &ResolvedCapture, fps: u32) -> VideoInput {
     let a = capture.area;
@@ -306,6 +324,7 @@ pub fn video_input(capture: &ResolvedCapture, fps: u32) -> VideoInput {
         ],
         crop: None,
         piped: false,
+        gpu_frames: false,
     }
 }
 
@@ -322,6 +341,7 @@ pub fn video_input(capture: &ResolvedCapture, fps: u32) -> VideoInput {
         ],
         crop: (!full).then_some(Crop::Pixels(relative)),
         piped: false,
+        gpu_frames: false,
     }
 }
 
@@ -344,7 +364,7 @@ mod tests {
     }
 
     fn video() -> VideoInput {
-        VideoInput { args: owned(&["-f", "x11grab", "-i", ":0+0,0"]), crop: None, piped: false }
+        VideoInput { args: owned(&["-f", "x11grab", "-i", ":0+0,0"]), crop: None, piped: false, gpu_frames: false }
     }
 
     fn graph(args: &[String]) -> String {
@@ -380,6 +400,16 @@ mod tests {
         let args = record_args(&plan(EncoderId::Libx264, 1080), &video(), &audio, Path::new("/tmp/s.mkv"), false);
         assert!(!args.iter().any(|a| a == "-thread_queue_size"));
         assert!(args.windows(2).any(|w| w == ["-i", "audio=Micro"]));
+    }
+
+    /// Windows : la zone est découpée par `ddagrab`, l'image rapatriée de la carte graphique.
+    #[test]
+    fn desktop_duplication_downloads_gpu_frames() {
+        let input = desktop_duplication_input(1, Rect { x: 100, y: 50, width: 1280, height: 720 }, 60);
+        let args = record_args(&plan(EncoderId::Qsv, 1080), &input, &[], Path::new("/tmp/s.mkv"), false);
+        assert!(args.windows(4).any(|w| w
+            == ["-f", "lavfi", "-i", "ddagrab=output_idx=1:framerate=60:draw_mouse=1:offset_x=100:offset_y=50:video_size=1280x720"]));
+        assert!(graph(&args).starts_with("[0:v]hwdownload,format=bgra,"));
     }
 
     #[test]

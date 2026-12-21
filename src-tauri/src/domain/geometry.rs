@@ -52,8 +52,9 @@ impl Rect {
         })
     }
 
-    /// Position relative à l'origine de `origin` (recadrage `avfoundation`).
-    #[cfg(target_os = "macos")]
+    /// Position relative à l'origine de `origin` (recadrage `avfoundation`,
+    /// décalage `ddagrab`).
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub fn relative_to(&self, origin: &Rect) -> Rect {
         Rect {
             x: self.x - origin.x,

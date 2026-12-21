@@ -53,5 +53,5 @@ Kadr détecte une session Wayland (`WAYLAND_DISPLAY`) et change de méthode de c
 
 - Wayland : pas d'aperçu en direct dans le Studio (il faudrait ouvrir le partage d'écran en permanence) ; en mode Zone, choisissez dans la fenêtre du système l'écran sur lequel la zone a été tracée.
 - Wayland : les raccourcis globaux ne fonctionnent que lorsqu'une fenêtre de Kadr a le focus ; les boutons du dock restent disponibles.
-- Windows (`gdigrab`, `dshow`) : compilé et vérifié par clippy en compilation croisée, pas encore exécuté ; macOS (`avfoundation`) : non compilé ici.
+- Windows : capture par duplication du bureau (`ddagrab`, FFmpeg 6.1 ou plus récent), copiée par la carte graphique pour rester fluide à 60 i/s ; repli automatique sur `gdigrab`, plus lent, si l'écran dépend d'une autre carte graphique ou que la zone chevauche deux écrans. Son par `dshow`. macOS (`avfoundation`) : non compilé ici.
 - L'audio système demande un périphérique de bouclage : moniteur PulseAudio/PipeWire sous Linux, « Mixage stéréo » sous Windows, BlackHole sous macOS.
