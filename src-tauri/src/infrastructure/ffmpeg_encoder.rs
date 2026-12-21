@@ -71,8 +71,8 @@ impl FfmpegEngine {
         if self.duplication_failed.load(Ordering::Relaxed) || !self.duplication_listed() {
             return None;
         }
-        let (index, area) = super::desktop_duplication::locate(plan.capture.area)?;
-        let video = desktop_duplication_input(index, area, plan.fps);
+        let (screen, area) = super::desktop_duplication::locate(plan.capture.area)?;
+        let video = desktop_duplication_input(screen.adapter, screen.output, area, plan.fps);
         match LiveProcess::spawn(&record_args(plan, &video, audio, output, self.input_queue()), WARMUP, false) {
             Ok(process) => Some(FfmpegSegment(process)),
             Err(error) => {

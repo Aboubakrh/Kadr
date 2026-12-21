@@ -87,9 +87,20 @@ pub struct VideoInput {
     pub crop: Option<Crop>,
     /// Images reçues par un tube : la taille n'est connue qu'à la lecture.
     pub piped: bool,
-    /// Images en mémoire graphique (Direct3D 11) : rapatriées avant le filtrage.
-    pub gpu_frames: bool,
+    /// Source produite par un filtre sur la carte graphique, à la place d'une entrée.
+    pub gpu_source: Option<GpuSource>,
 }
+
+/// Filtre source (`ddagrab`) exécuté sur la carte graphique `adapter` :
+/// ses images, en mémoire Direct3D 11, sont rapatriées avant le filtrage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GpuSource {
+    pub adapter: u32,
+    pub filter: String,
+}
+
+/// Nom du périphérique Direct3D 11 déclaré pour la source.
+const GPU_DEVICE: &str = "kadr";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Scale {
@@ -99,8 +110,8 @@ enum Scale {
 
 fn video_filter(input: &VideoInput, scale: Option<Scale>, pixel_filter: &str) -> String {
     let mut chain = Vec::new();
-    if input.gpu_frames {
-        chain.push("hwdownload,format=bgra".to_owned());
+    if let Some(source) = &input.gpu_source {
+        chain.push(format!("{},hwdownload,format=bgra", source.filter));
     }
     if let Some(crop) = input.crop {
         chain.push(crop.filter());
@@ -114,12 +125,13 @@ fn video_filter(input: &VideoInput, scale: Option<Scale>, pixel_filter: &str) ->
     chain.join(",")
 }
 
-fn audio_graph(count: usize) -> Option<String> {
+/// `first` : index de la première entrée audio (après la vidéo, s'il y en a une).
+fn audio_graph(count: usize, first: usize) -> Option<String> {
     match count {
         0 => None,
-        1 => Some("[1:a]aresample=async=1[a]".to_owned()),
+        1 => Some(format!("[{first}:a]aresample=async=1[a]")),
         n => {
-            let labels: String = (1..=n).map(|i| format!("[{i}:a]")).collect();
+            let labels: String = (first..first + n).map(|i| format!("[{i}:a]")).collect();
             Some(format!("{labels}amix=inputs={n}:duration=longest:dropout_transition=0,aresample=async=1[a]"))
         }
     }
@@ -157,14 +169,20 @@ pub fn record_args(
     };
     let mut args = owned(&["-y", "-hide_banner", "-loglevel", "error"]);
     args.extend(profile.global.iter().cloned());
-    for input in std::iter::once(&video.args).chain(audio) {
+    if let Some(source) = &video.gpu_source {
+        args.extend(["-init_hw_device".to_owned(), format!("d3d11va={GPU_DEVICE}:{}", source.adapter)]);
+        args.extend(["-filter_hw_device".to_owned(), GPU_DEVICE.to_owned()]);
+    }
+    let video_args = (video.gpu_source.is_none()).then_some(&video.args);
+    for input in video_args.into_iter().chain(audio) {
         if input_queue {
             args.extend(["-thread_queue_size".to_owned(), INPUT_QUEUE_SIZE.to_string()]);
         }
         args.extend(input.iter().cloned());
     }
-    let mut graph = format!("[0:v]{}[v]", video_filter(video, scale, profile.pixel_filter));
-    let audio_graph = audio_graph(audio.len());
+    let label = if video_args.is_some() { "[0:v]" } else { "" };
+    let mut graph = format!("{label}{}[v]", video_filter(video, scale, profile.pixel_filter));
+    let audio_graph = audio_graph(audio.len(), usize::from(video_args.is_some()));
     if let Some(a) = &audio_graph {
         graph = format!("{graph};{a}");
     }
@@ -275,7 +293,7 @@ pub fn video_input(capture: &ResolvedCapture, fps: u32) -> VideoInput {
         ],
         crop: None,
         piped: false,
-        gpu_frames: false,
+        gpu_source: None,
     }
 }
 
@@ -294,19 +312,19 @@ pub fn portal_video_input(capture: &ResolvedCapture) -> VideoInput {
         _ => Crop::Fraction { x: 0.0, y: 0.0, width: 1.0, height: 1.0 },
     };
     let input = format!("/dev/fd/{PORTAL_VIDEO_FD}");
-    VideoInput { args: owned(&["-f", "yuv4mpegpipe", "-i", &input]), crop: Some(crop), piped: true, gpu_frames: false }
+    VideoInput { args: owned(&["-f", "yuv4mpegpipe", "-i", &input]), crop: Some(crop), piped: true, gpu_source: None }
 }
 
 /// Windows : duplication du bureau (`ddagrab`). L'image est copiée par la
 /// carte graphique, ce qui tient 60 i/s sans saccade. `output` : sortie DXGI
 /// de l'écran capturé ; `area` : zone relative à cette sortie.
 #[cfg(any(target_os = "windows", test))]
-pub fn desktop_duplication_input(output: u32, area: Rect, fps: u32) -> VideoInput {
-    let source = format!(
+pub fn desktop_duplication_input(adapter: u32, output: u32, area: Rect, fps: u32) -> VideoInput {
+    let filter = format!(
         "ddagrab=output_idx={output}:framerate={fps}:draw_mouse=1:offset_x={}:offset_y={}:video_size={}x{}",
         area.x, area.y, area.width, area.height
     );
-    VideoInput { args: owned(&["-f", "lavfi", "-i", &source]), crop: None, piped: false, gpu_frames: true }
+    VideoInput { args: Vec::new(), crop: None, piped: false, gpu_source: Some(GpuSource { adapter, filter }) }
 }
 
 /// Windows, repli : `gdigrab` sur le bureau avec décalage. Lent (copie GDI
@@ -324,7 +342,7 @@ pub fn video_input(capture: &ResolvedCapture, fps: u32) -> VideoInput {
         ],
         crop: None,
         piped: false,
-        gpu_frames: false,
+        gpu_source: None,
     }
 }
 
@@ -341,7 +359,7 @@ pub fn video_input(capture: &ResolvedCapture, fps: u32) -> VideoInput {
         ],
         crop: (!full).then_some(Crop::Pixels(relative)),
         piped: false,
-        gpu_frames: false,
+        gpu_source: None,
     }
 }
 
@@ -364,7 +382,7 @@ mod tests {
     }
 
     fn video() -> VideoInput {
-        VideoInput { args: owned(&["-f", "x11grab", "-i", ":0+0,0"]), crop: None, piped: false, gpu_frames: false }
+        VideoInput { args: owned(&["-f", "x11grab", "-i", ":0+0,0"]), crop: None, piped: false, gpu_source: None }
     }
 
     fn graph(args: &[String]) -> String {
@@ -405,11 +423,16 @@ mod tests {
     /// Windows : la zone est découpée par `ddagrab`, l'image rapatriée de la carte graphique.
     #[test]
     fn desktop_duplication_downloads_gpu_frames() {
-        let input = desktop_duplication_input(1, Rect { x: 100, y: 50, width: 1280, height: 720 }, 60);
-        let args = record_args(&plan(EncoderId::Qsv, 1080), &input, &[], Path::new("/tmp/s.mkv"), false);
-        assert!(args.windows(4).any(|w| w
-            == ["-f", "lavfi", "-i", "ddagrab=output_idx=1:framerate=60:draw_mouse=1:offset_x=100:offset_y=50:video_size=1280x720"]));
-        assert!(graph(&args).starts_with("[0:v]hwdownload,format=bgra,"));
+        let input = desktop_duplication_input(2, 1, Rect { x: 100, y: 50, width: 1280, height: 720 }, 60);
+        let audio = vec![owned(&["-f", "dshow", "-i", "audio=Micro"])];
+        let args = record_args(&plan(EncoderId::Qsv, 1080), &input, &audio, Path::new("/tmp/s.mkv"), false);
+        assert!(args.windows(4).any(|w| w == ["-init_hw_device", "d3d11va=kadr:2", "-filter_hw_device", "kadr"]));
+        assert_eq!(args.iter().filter(|a| *a == "-i").count(), 1);
+        assert_eq!(
+            graph(&args),
+            "ddagrab=output_idx=1:framerate=60:draw_mouse=1:offset_x=100:offset_y=50:video_size=1280x720,\
+             hwdownload,format=bgra,scale=1920:1080:flags=lanczos,format=nv12[v];[0:a]aresample=async=1[a]"
+        );
     }
 
     #[test]

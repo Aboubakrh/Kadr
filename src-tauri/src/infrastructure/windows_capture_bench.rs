@@ -18,7 +18,9 @@ const FPS: u32 = 60;
 const SECONDS: u64 = 8;
 
 fn plan(engine: &FfmpegEngine) -> CapturePlan {
-    let bounds = *outputs().first().expect("aucun écran DXGI");
+    let screens = outputs();
+    println!("[bench] écrans DXGI : {screens:?}");
+    let bounds = screens.first().expect("aucun écran DXGI").bounds;
     let monitor = MonitorInfo { id: "bench".into(), index: 0, name: "Écran 1".into(), bounds, scale_factor: 1.0 };
     CapturePlan {
         capture: ResolvedCapture { mode: CaptureMode::Screen, monitor, area: bounds.even() },
