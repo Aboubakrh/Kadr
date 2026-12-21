@@ -28,7 +28,11 @@ jobs:
       - name: FFmpeg
         run: |
           choco install ffmpeg -y --no-progress
-          ffmpeg -hide_banner -version | Select-Object -First 1
+          # Le vrai binaire plutôt que le raccourci (shim) de Chocolatey.
+          $bin = Split-Path (Get-ChildItem C:\ProgramData\chocolatey\lib\ffmpeg -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName
+          Add-Content $env:GITHUB_PATH $bin
+          & "$bin\ffmpeg.exe" -hide_banner -version | Select-Object -First 1
+          & "$bin\ffmpeg.exe" -hide_banner -encoders | Select-String "264" 
 
       - uses: dtolnay/rust-toolchain@stable
         with:

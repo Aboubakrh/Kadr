@@ -67,7 +67,9 @@ fn record(engine: &FfmpegEngine, plan: &CapturePlan, name: &str) -> (f64, f64) {
 #[ignore = "exige un bureau Windows et FFmpeg"]
 fn desktop_duplication_keeps_the_requested_frame_rate() {
     let engine = FfmpegEngine::new();
+    println!("[bench] FFmpeg : {}", super::super::ffmpeg_process::ffmpeg_binary().display());
     engine.warm_up();
+    assert!(!engine.available_encoders().is_empty(), "aucun encodeur : {}", probe(&["-encoders".to_owned()]).len());
     let plan = plan(&engine);
     println!("[bench] zone {:?}, encodeurs {:?}", plan.capture.area, engine.available_encoders());
     let fast = record(&engine, &plan, "ddagrab");
