@@ -1,0 +1,64 @@
+# Vérifie sur un vrai Windows que la capture de Kadr est fluide : compile,
+# lance les tests, puis enregistre l'écran (une animation y tourne) et mesure
+# la cadence obtenue avec ddagrab et avec gdigrab.
+name: Capture Windows
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Interface
+        run: |
+          npm ci
+          npm run build
+
+      - name: FFmpeg
+        run: |
+          choco install ffmpeg -y --no-progress
+          ffmpeg -hide_banner -version | Select-Object -First 1
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Clippy et tests
+        working-directory: src-tauri
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+
+      - name: Animation à l'écran
+        run: |
+          Start-Process ffplay -ArgumentList '-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=s=1280x720:r=60'
+          Start-Sleep -Seconds 3
+
+      - name: Cadence de capture
+        working-directory: src-tauri
+        env:
+          KADR_BENCH_DIR: ${{ runner.temp }}
+        run: cargo test --lib windows_capture_bench -- --ignored --nocapture
+
+      - name: Enregistrements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: enregistrements
+          path: ${{ runner.temp }}/kadr-bench-*.mkv
+          if-no-files-found: ignore

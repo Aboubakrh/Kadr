@@ -229,3 +229,7 @@ impl MediaEngine for FfmpegEngine {
         parse_video_size(&probe(&inspect_args(path)))
     }
 }
+
+#[cfg(all(test, target_os = "windows"))]
+#[path = "windows_capture_bench.rs"]
+mod windows_capture_bench;

@@ -9,7 +9,7 @@ use crate::domain::geometry::Rect;
 const MAX_OUTPUTS: u32 = 16;
 
 /// Écrans branchés sur l'adaptateur par défaut, en pixels physiques.
-fn outputs() -> Vec<Rect> {
+pub fn outputs() -> Vec<Rect> {
     // SAFETY : appels COM en lecture seule, sans pointeur fourni par l'appelant.
     let Ok(factory) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else {
         return Vec::new();
