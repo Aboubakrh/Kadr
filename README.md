@@ -49,6 +49,17 @@ Kadr détecte une session Wayland (`WAYLAND_DISPLAY`) et change de méthode de c
 - les fenêtres de Kadr passent par XWayland (`GDK_BACKEND=x11`, sauf si vous l'avez déjà défini) pour garder le calque et la bulle au premier plan ;
 - le calque laisse passer les clics grâce à une zone de saisie limitée au dock, sans suivi du curseur (identique sous X11).
 
+## Mesurer la fluidité sous Windows
+
+Lancez une animation à l'écran (une vidéo en lecture, par exemple), puis :
+
+```powershell
+cd src-tauri
+cargo test --lib windows_capture_bench -- --ignored --nocapture
+```
+
+Le test enregistre 8 s par duplication du bureau (`ddagrab`), puis 8 s par `gdigrab`, et affiche les images par seconde obtenues (`[bench] ...`). Il échoue si `ddagrab` ne tient pas 90 % de la cadence de 60 i/s. L'intégration continue (`.github/workflows/windows-capture.yml`) le lance sur chaque envoi, sur une machine Windows sans carte graphique : seul le repli sur `gdigrab` y est vérifié.
+
 ## Limites connues
 
 - Wayland : pas d'aperçu en direct dans le Studio (il faudrait ouvrir le partage d'écran en permanence) ; en mode Zone, choisissez dans la fenêtre du système l'écran sur lequel la zone a été tracée.
