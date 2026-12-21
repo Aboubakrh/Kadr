@@ -1,6 +1,7 @@
-# Vérifie sur un vrai Windows que la capture de Kadr est fluide : compile,
-# lance les tests, puis enregistre l'écran (une animation y tourne) et mesure
-# la cadence obtenue avec ddagrab et avec gdigrab.
+# Sur un vrai Windows : compile, lance les tests, puis enregistre l'écran
+# (une animation y tourne) par les chemins de Kadr. Ces machines n'ont pas
+# de carte graphique : ddagrab y échoue et le repli gdigrab est vérifié. Sur
+# un PC, lancer le même test sans KADR_BENCH_NO_GPU mesure ddagrab.
 name: Capture Windows
 
 on:
@@ -57,6 +58,8 @@ jobs:
         working-directory: src-tauri
         env:
           KADR_BENCH_DIR: ${{ runner.temp }}
+          # Pas de carte graphique sur ces machines : seul le repli est vérifié.
+          KADR_BENCH_NO_GPU: "1"
         run: cargo test --lib windows_capture_bench -- --ignored --nocapture
 
       - name: Enregistrements

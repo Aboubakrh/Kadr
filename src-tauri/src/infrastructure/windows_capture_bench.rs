@@ -63,6 +63,10 @@ fn record(engine: &FfmpegEngine, plan: &CapturePlan, name: &str) -> (f64, f64) {
     rates
 }
 
+/// `KADR_BENCH_NO_GPU` : machine sans carte graphique (intégration continue),
+/// où `ddagrab` ne peut pas créer son périphérique Direct3D 11 ; seul le
+/// repli sur `gdigrab` est alors vérifié. Sur un vrai PC, `ddagrab` doit
+/// tenir la cadence et faire mieux que `gdigrab`.
 #[test]
 #[ignore = "exige un bureau Windows et FFmpeg"]
 fn desktop_duplication_keeps_the_requested_frame_rate() {
@@ -73,7 +77,13 @@ fn desktop_duplication_keeps_the_requested_frame_rate() {
     let plan = plan(&engine);
     println!("[bench] zone {:?}, encodeurs {:?}", plan.capture.area, engine.available_encoders());
     let fast = record(&engine, &plan, "ddagrab");
-    assert!(!engine.duplication_failed.load(Ordering::Relaxed), "ddagrab a échoué, repli sur gdigrab");
+    let fell_back = engine.duplication_failed.load(Ordering::Relaxed);
+    if std::env::var_os("KADR_BENCH_NO_GPU").is_some() {
+        assert!(fell_back, "ddagrab inattendu sans carte graphique");
+        assert!(fast.1 >= 10.0, "repli gdigrab trop lent : {:.1} i/s", fast.1);
+        return;
+    }
+    assert!(!fell_back, "ddagrab a échoué, repli sur gdigrab");
     engine.duplication_failed.store(true, Ordering::Relaxed);
     let slow = record(&engine, &plan, "gdigrab");
     assert!(fast.0 >= f64::from(FPS) * 0.9, "cadence ddagrab insuffisante : {:.1} i/s", fast.0);
